@@ -183,7 +183,14 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
           </div>
           {recipient ? (
             <>
-              <p>You’re buying a gift for…</p>
+              <p>
+                {owner ? (
+                  <>
+                    <bdi className="participant-name">{owner}</bdi>, you’re
+                  </>
+                ) : "You’re"}{" "}
+                buying a gift for…
+              </p>
               <h1 className="recipient participant-name" dir="auto">
                 {recipient.name}
               </h1>

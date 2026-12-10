@@ -255,6 +255,7 @@ try {
     await phone.locator("#unlock").fill(passwords[i]);
     await phone.locator("#unlock").press("Enter");
     await phone.locator(".recipient").waitFor();
+    await phone.getByText(names[i] + ", you’re buying a gift for…", { exact: true }).waitFor();
     const name = await phone.locator(".recipient").textContent();
     const giftHint = hints[names.indexOf(name)];
     const note = phone.locator(".gift-note p");
