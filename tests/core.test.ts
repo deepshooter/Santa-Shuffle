@@ -1,14 +1,45 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Session, cleanName } from "../src/session.ts";
-import { drawRecipients, randomBelow } from "../src/draw.ts";
-import * as cryptoOps from "../src/crypto.ts";
+import { Session, cleanName } from "../src/game/session.ts";
+import { drawRecipients, randomBelow } from "../src/game/draw.ts";
+import * as cryptoOps from "../src/envelopes/crypto.ts";
 
 const fake = {
   prepareKey: async () => ({}) as cryptoOps.BoundKey,
   seal: async (_key: unknown, to: string) => "encrypted-fixture-" + to,
 };
 const phrase = " event phrase ";
+test("session subscribers see stable public snapshots throughout a draw and reset", async () => {
+  const game = new Session(fake);
+  const snapshots: ReturnType<typeof game.getSnapshot>[] = [];
+  const unsubscribe = game.subscribe(() => snapshots.push(game.getSnapshot()));
+  const initial = game.getSnapshot();
+  game.setRequirePasswords(true);
+  const configured = game.getSnapshot();
+  assert.notEqual(configured, initial);
+  assert.equal(configured, game.getSnapshot());
+
+  await game.join("Holly", phrase, phrase, "Private gift hint");
+  const joined = game.getSnapshot();
+  assert.deepEqual(snapshots.map((snapshot) => snapshot.phase), ["setup", "joining", "setup"]);
+  assert.equal(joined.canChangePasswords, false);
+  assert.deepEqual(Object.keys(joined.roster[0]).sort(), ["collected", "id", "name"]);
+  assert.deepEqual(configured.roster, []);
+  await game.join("Snow", phrase, phrase);
+  await game.join("Pine", phrase, phrase);
+  await game.draw();
+  assert.deepEqual(snapshots.slice(-2).map((snapshot) => snapshot.phase), ["drawing", "ready"]);
+  game.markCollected(joined.roster[0].id);
+  assert.equal(game.getSnapshot().roster[0].collected, true);
+  assert.equal(joined.roster[0].collected, false);
+  game.reset();
+  assert.deepEqual(snapshots.at(-1), initial);
+  const count = snapshots.length;
+  unsubscribe();
+  game.setRequirePasswords(true);
+  assert.equal(snapshots.length, count);
+});
+
 async function addFour(game: Session) {
   for (const name of ["Holly", "Snow", "Pine", "Robin"])
     await game.join(name, phrase, phrase);
@@ -20,15 +51,23 @@ function gate<T>() {
   });
   return { promise, resolve };
 }
-test("permutations cover the roster once and never assign self", () => {
-  for (const size of [3, 4, 5, 10, 50]) {
-    const ids = Array.from({ length: size }, () => crypto.randomUUID());
-    for (let i = 0; i < 250; i++) {
-      const draw = drawRecipients(ids);
-      assert.deepEqual(new Set(draw), new Set(ids));
-      assert.ok(draw.every((id, j) => id !== ids[j]));
+for (const playerCount of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 50]) {
+  test(`${playerCount} players each give once, receive once and draw someone else`, () => {
+    const players = Array.from({ length: playerCount }, (_, i) => `Player ${i + 1}`);
+    const expectedRecipients = players.toSorted();
+
+    for (let round = 1; round <= 250; round++) {
+      const recipients = drawRecipients([...players]);
+      assert.equal(recipients.length, playerCount, `Draw ${round}: one recipient per giver`);
+      assert.deepEqual(recipients.toSorted(), expectedRecipients, `Draw ${round}: every player receives once`);
+      for (const [i, giver] of players.entries()) {
+        assert.notEqual(recipients[i], giver, `Draw ${round}: ${giver} drew themselves`);
+      }
     }
-  }
+  });
+}
+
+test("drawing retries self-matches and allows reciprocal pairs", () => {
   assert.throws(() => drawRecipients(["a", "b", "c", "d"], (n) => n - 1));
   const picks = [2, 2, 0];
   assert.deepEqual(

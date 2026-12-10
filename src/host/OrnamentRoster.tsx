@@ -1,10 +1,11 @@
-import { Icon } from "./Icon";
+import { minParticipants, type Participant } from "../game/session";
+import { Icon } from "../shared/Icon";
 
 type Props = {
-  people: { id: string; name: string }[];
+  people: readonly Participant[];
   busy: boolean;
   draw: () => void;
-  requestRemove: (id: string) => void;
+  requestRemove: (person: Participant) => void;
 };
 
 function nudge(hanger: HTMLElement) {
@@ -63,7 +64,7 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
                     aria-label={"Delete " + p.name}
                     onClick={(event) => {
                       event.currentTarget.focus({ preventScroll: true });
-                      requestRemove(p.id);
+                      requestRemove(p);
                     }}
                   >
                     <Icon name="trash" size={16} />
@@ -76,13 +77,13 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
       )}
       <div className="roster-controls">
         <p>
-          {people.length < 3
+          {people.length < minParticipants
             ? "Gather at least 3 people to draw names."
             : "Ready when everyone has joined."}
         </p>
         <button
           className="draw"
-          disabled={people.length < 3 || busy}
+          disabled={people.length < minParticipants || busy}
           onClick={draw}
         >
           <Icon name="gift" size={17} /> Draw names

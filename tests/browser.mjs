@@ -82,6 +82,17 @@ async function runFlow(requiresPasswords) {
   if (!requiresPasswords) await toggle.uncheck();
   await page.keyboard.press("Escape");
   assert.ok(await settings.evaluate((el) => el === document.activeElement));
+  if (requiresPasswords) {
+    await page.locator("#name").fill("Holly");
+    await page.locator("#password").fill(passwords[0]);
+    await page.locator("#confirm").fill(passwords[0]);
+    await button("Show password").click();
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    assert.equal(await page.locator("#name").inputValue(), "Holly");
+    assert.equal(await page.locator("#password").getAttribute("type"), "password");
+    assert.equal(await page.locator("#password").inputValue(), "");
+    assert.equal(await page.locator("#confirm").inputValue(), "");
+  }
   async function join(page, name, i, protectedEntry = requiresPasswords) {
     await page.locator("#name").fill(name);
     await page.getByLabel("Gift hint", { exact: false }).fill(hints[i]);

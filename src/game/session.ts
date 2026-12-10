@@ -1,18 +1,22 @@
-import * as encryption from "./crypto.ts";
+import * as encryption from "../envelopes/crypto.ts";
 import { drawRecipients } from "./draw.ts";
 
-type Person = { id: string; name: string; collected: boolean };
-type Entry = Person & {
+export type Participant = { id: string; name: string; collected: boolean };
+export const minParticipants = 3;
+export const maxParticipants = 50;
+type Entry = Participant & {
   nameKey: string;
   hint: string;
   key: encryption.BoundKey | null;
 };
 type Phase = "setup" | "joining" | "drawing" | "ready";
 
+export class RegistrationError extends Error {}
+
 export function cleanName(raw: string) {
   const name = raw.trim().replace(/\s+/gu, " ");
   if (!name || [...name].length > 60)
-    throw Error("Use a name between 1 and 60 characters.");
+    throw new RegistrationError("Use a name between 1 and 60 characters.");
   return {
     name,
     nameKey: name
@@ -30,11 +34,16 @@ export class Session {
   #sealed = new Map<string, string>();
   #id = crypto.randomUUID();
   #generation = 0;
+  #listeners = new Set<() => void>();
+  #snapshot = this.#publicState();
   #crypto: Pick<typeof encryption, "prepareKey" | "seal">;
   constructor(
     operations: Pick<typeof encryption, "prepareKey" | "seal"> = encryption,
   ) {
     this.#crypto = operations;
+  }
+  get generation() {
+    return this.#generation;
   }
   get phase() {
     return this.#phase;
@@ -45,10 +54,35 @@ export class Session {
   get canChangePasswords() {
     return !this.#hasJoined && this.#phase === "setup";
   }
-  setRequirePasswords(enabled: boolean) {
-    if (this.canChangePasswords) this.#requiresPasswords = enabled;
+  #publicState() {
+    return Object.freeze({
+      phase: this.phase,
+      requiresPasswords: this.requiresPasswords,
+      canChangePasswords: this.canChangePasswords,
+      roster: Object.freeze(this.roster().map((person) => Object.freeze(person))),
+    });
   }
-  roster(): Person[] {
+  getSnapshot = () => this.#snapshot;
+  subscribe = (listener: () => void) => {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  };
+  #publish() {
+    this.#snapshot = this.#publicState();
+    for (const listener of this.#listeners) listener();
+  }
+  #setPhase(phase: Phase) {
+    this.#phase = phase;
+    this.#publish();
+  }
+  setRequirePasswords(enabled: boolean) {
+    if (!this.canChangePasswords || this.#requiresPasswords === enabled) return;
+    this.#requiresPasswords = enabled;
+    this.#publish();
+  }
+  roster(): Participant[] {
     return this.#records.map(({ id, name, collected }) => ({
       id,
       name,
@@ -60,7 +94,7 @@ export class Session {
     if (
       this.#records.some((p) => p.id !== except && p.nameKey === value.nameKey)
     )
-      throw Error("That name is on the list. Add an initial or surname.");
+      throw new RegistrationError("That name is on the list. Add an initial or surname.");
     return value;
   }
   async join(
@@ -69,23 +103,23 @@ export class Session {
     confirmation = "",
     giftHint = "",
   ) {
-    if (this.#phase !== "setup" || this.#records.length >= 50)
-      throw Error("You can add up to 50 people before the draw.");
+    if (this.#phase !== "setup" || this.#records.length >= maxParticipants)
+      throw new RegistrationError("You can add up to 50 people before the draw.");
     const name = this.#name(raw);
     const hint = giftHint.trim();
     if ([...hint].length > encryption.maxHintLength)
-      throw Error(
+      throw new RegistrationError(
         `Keep your gift hint to ${encryption.maxHintLength} characters.`,
       );
     if (this.#requiresPasswords) {
       if ([...password].length < 5 || [...password].length > 128)
-        throw Error("Choose an envelope password between 5 and 128 characters.");
+        throw new RegistrationError("Choose an envelope password between 5 and 128 characters.");
       if (password !== confirmation)
-        throw Error("Your passwords don’t match. Please enter them again.");
+        throw new RegistrationError("Your passwords don’t match. Please enter them again.");
     }
     const generation = this.#generation;
     const id = crypto.randomUUID();
-    this.#phase = "joining";
+    this.#setPhase("joining");
     try {
       const key = this.#requiresPasswords
         ? await this.#crypto.prepareKey(password, this.#id, id)
@@ -95,22 +129,25 @@ export class Session {
       this.#hasJoined = true;
       return name.name;
     } finally {
-      if (generation === this.#generation) this.#phase = "setup";
+      if (generation === this.#generation) this.#setPhase("setup");
     }
   }
   rename(id: string, raw: string) {
     const p = this.#records.find((p) => p.id === id);
-    if (this.#phase === "setup" && p) Object.assign(p, this.#name(raw, id));
+    if (this.#phase !== "setup" || !p) return;
+    Object.assign(p, this.#name(raw, id));
+    this.#publish();
   }
   remove(id: string) {
-    if (this.#phase === "setup")
-      this.#records = this.#records.filter((p) => p.id !== id);
+    if (this.#phase !== "setup") return;
+    this.#records = this.#records.filter((p) => p.id !== id);
+    this.#publish();
   }
   async draw() {
-    if (this.#phase !== "setup" || this.#records.length < 3)
+    if (this.#phase !== "setup" || this.#records.length < minParticipants)
       throw Error("Add at least three people before drawing.");
     const generation = this.#generation;
-    this.#phase = "drawing";
+    this.#setPhase("drawing");
     try {
       const recipients = drawRecipients(this.#records.map((p) => p.id));
       const entries = new Map(this.#records.map((p) => [p.id, p]));
@@ -127,10 +164,13 @@ export class Session {
       const sealed = await Promise.all(pending);
       if (generation !== this.#generation) return;
       this.#sealed = new Map(this.#records.map((p, i) => [p.id, sealed[i]]));
-      for (const person of this.#records) person.hint = "";
-      this.#phase = "ready";
+      for (const person of this.#records) {
+        person.hint = "";
+        person.key = null;
+      }
+      this.#setPhase("ready");
     } catch (error) {
-      if (generation === this.#generation) this.#phase = "setup";
+      if (generation === this.#generation) this.#setPhase("setup");
       throw error;
     }
   }
@@ -142,7 +182,9 @@ export class Session {
   }
   markCollected(id: string) {
     const person = this.#records.find((p) => p.id === id);
-    if (this.#phase === "ready" && person) person.collected = true;
+    if (this.#phase !== "ready" || !person || person.collected) return;
+    person.collected = true;
+    this.#publish();
   }
   reset() {
     this.#generation++;
@@ -151,6 +193,6 @@ export class Session {
     this.#records = [];
     this.#sealed.clear();
     this.#id = crypto.randomUUID();
-    this.#phase = "setup";
+    this.#setPhase("setup");
   }
 }

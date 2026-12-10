@@ -1,7 +1,9 @@
+import "./shuffle.css";
+import type { Participant } from "../../game/session";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
 import { ShuffleParcel } from "./ShuffleParcel";
-import robin from "./post-robin.svg?inline";
+import robin from "../../assets/post-robin.svg?inline";
 
 export const shuffleDuration = 4900;
 
@@ -41,7 +43,7 @@ function EnvelopeLabel({ name }: { name: string }) {
 export function DrawShuffle({
   roster,
 }: {
-  roster: { id: string; name: string }[];
+  roster: readonly Participant[];
 }) {
   const columns = Math.ceil(Math.sqrt(roster.length * 1.75));
   const rows = Math.ceil(roster.length / columns);

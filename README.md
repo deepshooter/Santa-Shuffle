@@ -35,7 +35,18 @@ npm run preview
 - Both modes use the same rejection-sampled Fisher–Yates derangement and commit every envelope together. Gift hints can contain up to 100 characters.
 - The app uses no database, external QR service, analytics or application storage. The public roster only records whether someone marked their code collected. Someone controlling the laptop or browser could inspect the draw, and someone holding a link can try guessing its password offline. Use a trusted device and a strong phrase. Clearing fields and releasing references are best-effort cleanup.
 
-UI and lifecycle code live in `src/main.tsx` and `src/Envelope.tsx`. The session, assignment and encryption modules are `src/session.ts`, `src/draw.ts` and `src/crypto.ts`. All artwork and runtime dependencies are bundled locally.
+## Source layout
+
+| Module | Responsibility |
+| --- | --- |
+| `src/main.tsx` | Starts React, checks browser support and selects the host or phone screen from the URL fragment. |
+| `src/game/` | Owns participant validation, password policy, draw rules and the in-memory session. The session publishes a read-only snapshot containing the phase, settings and public roster. |
+| `src/host/` | Runs the shared-laptop flow. Registration, dialogs, handoff and QR display have separate components. The draw illustration, timing and animation styles live in `host/shuffle/`. |
+| `src/envelopes/` | Encodes and opens portable envelopes, builds their links and renders the phone reveal. A saved envelope can open independently of its original host session. |
+| `src/shared/` | Holds the shared header, icons and browser privacy lifecycle. The host clears the session on navigation. The phone hides the result and invalidates pending reveals. |
+| `src/assets/` and `src/styles/` | Contain bundled artwork and site-wide styles. |
+
+Make rule changes in the game module and exercise them through its public API in `tests/core.test.ts`. The host subscribes to the session through React’s `useSyncExternalStore`. Private keys, gift hints and envelope contents stay outside its public snapshot. Keep existing envelope versions readable when changing the format and exercise the laptop-to-phone flow in `tests/browser.mjs`.
 
 ## Local verification
 
@@ -47,7 +58,7 @@ npm run preview -- --host 127.0.0.1 --port 4173 --strictPort --base /holiday/
 
 With the preview running and Google Chrome installed, run `npm run test:browser` in another terminal. Set `PREVIEW_URL` to test another local address. The browser suite uses an isolated temporary profile and fictional credentials.
 
-The core suite exercises 1,250 draws across sizes 3, 4, 5, 10 and 50, reciprocal pairs, rejection sampling, Unicode inputs, wrong passwords, tampered envelopes, independent keys for identical passwords, failure injection, duplicate submissions and reset during pending operations.
+The core suite runs 250 draws per group size, with a separate test for every size from 3 through 15 and for the 50-player limit. Each test checks that every player gives and receives once and draws someone else. Other tests cover reciprocal pairs, rejection sampling, Unicode inputs, wrong passwords, tampered envelopes, independent keys for identical passwords, failure injection, duplicate submissions and reset during pending operations.
 
 The production Chrome test runs three-person draws in both session modes, decodes the displayed QR images, clears the laptop session and opens the saved links in a separate phone-sized browser profile. It checks the toggle lock and reset, all three assignments, optional hints, password failures, hide and reload, network requests and browser storage. It also exercises keyboard navigation and participant removal. Phone checks use touch emulation.
 

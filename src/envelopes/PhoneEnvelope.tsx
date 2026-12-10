@@ -5,65 +5,12 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { flushSync } from "react-dom";
-import robin from "./post-robin.svg?inline";
-import qrcode from "qrcode-generator";
+import { AppHeader } from "../shared/AppHeader";
+import { usePagePrivacy } from "../shared/usePagePrivacy";
+import { envelopeUrl } from "./links";
 import { envelopeOwner, needsEnvelopePassword, openEnvelope, type Match } from "./crypto";
-import { Icon } from "./Icon";
+import { Icon } from "../shared/Icon";
 
-export function ScanCard({
-  owner,
-  fragment,
-  done,
-  pass,
-}: {
-  owner: string;
-  fragment: string;
-  done: () => void;
-  pass: React.RefObject<HTMLButtonElement | null>;
-}) {
-  const image = useMemo(() => {
-    const code = qrcode(0, "M");
-    code.addData(location.origin + location.pathname + fragment, "Byte");
-    code.make();
-    return code.createDataURL(5, 20);
-  }, [fragment]);
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  return (
-    <>
-      <div className="scan-copy">
-        <div className="courier-vignette" aria-hidden="true">
-          <img src={robin} alt="" />
-        </div>
-        <h1>
-          <bdi className="participant-name">{owner}</bdi>, this is your QR code.
-        </h1>
-        <p>
-          {needsEnvelopePassword(fragment)
-            ? "Scan with your phone camera and enter your envelope password."
-            : "Scan with your phone camera and tap Reveal my match. Anyone with this code can open your envelope."}{" "}
-          Save the link or a photo of this code for later.
-        </p>
-        {local && (
-          <p className="helper">
-            Local preview · This address opens on this laptop. Phone scans need
-            the site at a reachable HTTPS address.
-          </p>
-        )}
-        <button ref={pass} className="primary" onClick={done}>
-          Done &amp; pass the laptop <Icon name="arrow" />
-        </button>
-      </div>
-      <div className="qr-frame">
-        <img
-          className="match-qr"
-          src={image}
-          alt="Private envelope QR code. Scan with your phone camera."
-        />
-      </div>
-    </>
-  );
-}
 export function PhoneEnvelope({ fragment }: { fragment: string }) {
   const owner = useMemo(() => envelopeOwner(fragment), [fragment]);
   const requiresPassword = needsEnvelopePassword(fragment);
@@ -85,31 +32,10 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
     setError("");
     setMessage("");
   }
-  useLayoutEffect(() => {
-    const hide = () => flushSync(lock);
-    const visibility = () => {
-      if (document.hidden) hide();
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") hide();
-    };
-    const restore = (e: PageTransitionEvent) => {
-      if (e.persisted) hide();
-    };
-    window.addEventListener("blur", hide);
-    document.addEventListener("visibilitychange", visibility);
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", restore);
-    window.addEventListener("keydown", escape);
-    return () => {
-      operation.current++;
-      window.removeEventListener("blur", hide);
-      document.removeEventListener("visibilitychange", visibility);
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", restore);
-      window.removeEventListener("keydown", escape);
-    };
-  }, []);
+  usePagePrivacy({
+    onHide: lock,
+    onDispose: () => { operation.current++; },
+  });
   useLayoutEffect(() => {
     if (recipient) hideButton.current?.focus();
   }, [recipient]);
@@ -147,7 +73,7 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
   }
   async function share() {
     lock();
-    const url = location.origin + location.pathname + fragment;
+    const url = envelopeUrl(fragment);
     try {
       if (navigator.share)
         await navigator.share({ title: "My Santa Shuffle envelope", url });
@@ -166,16 +92,7 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
   }
   return (
     <>
-      <header>
-        <div className="bar">
-          <div className="brand">
-            <span className="brandmark">
-              <Icon name="tree" size={25} />
-            </span>
-            Santa Shuffle
-          </div>
-        </div>
-      </header>
+      <AppHeader />
       <main>
         <section className="card center phone-card">
           <div className="phone-vignette" aria-hidden="true">
