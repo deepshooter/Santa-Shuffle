@@ -7,6 +7,7 @@ import { PhoneEnvelope, ScanCard } from "./Envelope";
 import { Session } from "./session";
 import { Icon } from "./Icon";
 import ornaments from "./ornaments.svg?inline";
+import robin from "./post-robin.svg?inline";
 import winter from "./winter.svg?inline";
 import gifts from "./gifts.svg?inline";
 import "./style.css";
@@ -70,7 +71,7 @@ function Password({
           placeholder={
             id === "confirm"
               ? "Enter it once more"
-              : "Enter your event password"
+              : "Enter your envelope password"
           }
         />
         {show && (
@@ -215,6 +216,7 @@ function App() {
       getField("name"),
       getField("password"),
       getField("confirm"),
+      getField("gift-hint"),
     );
     clearPasswords();
     redraw();
@@ -313,7 +315,10 @@ function App() {
                 </div>
                 <div className="landscape" aria-hidden="true">
                   <img className="winter" src={winter} alt="" />
-                  <img className="gifts" src={gifts} alt="" />
+                  <div className="parcel-illustration">
+                    <img className="gifts" src={gifts} alt="" />
+                    <img className="hero-robin" src={robin} alt="" />
+                  </div>
                 </div>
               </section>
               <section className="card register">
@@ -335,9 +340,22 @@ function App() {
                       autoComplete="off"
                     />
                   </label>
+                  <label className="field" htmlFor="gift-hint">
+                    Gift hint <span className="optional">(optional)</span>
+                    <input
+                      id="gift-hint"
+                      autoComplete="off"
+                      disabled={phase === "joining"}
+                      placeholder="Something you’d enjoy, like tea or a puzzle"
+                      aria-describedby="gift-hint-help"
+                    />
+                    <small id="gift-hint-help">
+                      Up to 100 characters for the person buying your gift.
+                    </small>
+                  </label>
                   <Password
                     key={"p" + fields}
-                    label="Event password"
+                    label="Envelope password"
                     id="password"
                     hint="helper"
                     show
@@ -345,7 +363,7 @@ function App() {
                   />
                   <Password
                     key={"c" + fields}
-                    label="Confirm event password"
+                    label="Confirm envelope password"
                     id="confirm"
                     disabled={phase === "joining"}
                   />
@@ -448,9 +466,9 @@ function App() {
               />
             ) : (
               <>
-                <span className="seal">
-                  <Icon name="mail" size={26} />
-                </span>
+                <div className="courier-vignette" aria-hidden="true">
+                  <img src={robin} alt="" />
+                </div>
                 <h1 ref={neutral} tabIndex={-1}>
                   Choose your name
                 </h1>
@@ -492,9 +510,10 @@ function App() {
             <summary>How privacy works</summary>
             <p>
               Anyone opening your link can see your name. Your gift recipient
-              stays encrypted until you enter your event password. The laptop
-              clears its session when you leave. Saved links stay usable, and
-              the site receives no participant details.
+              and their optional hint stay encrypted until you enter your
+              envelope password. The laptop clears its session when you leave.
+              Saved links stay usable, and the site receives no participant
+              details.
             </p>
             <p>
               Someone controlling the device or its code could inspect the draw
@@ -521,7 +540,8 @@ function App() {
               <ol>
                 <li>
                   <strong>Join privately.</strong> Each of the 3–50 players adds
-                  their name and an event-only password.
+                  their name and an envelope password. Add a gift hint if you
+                  like.
                 </li>
                 <li>
                   <strong>Draw once.</strong> Check the participant list, then
@@ -529,8 +549,8 @@ function App() {
                 </li>
                 <li>
                   <strong>Take turns.</strong> Choose your name and scan your QR
-                  code. Save the link on your phone and use your event password
-                  to reveal your match privately.
+                  code. Save the link on your phone and use your envelope
+                  password to reveal your match privately.
                 </li>
               </ol>
               <button className="primary" onClick={() => dialog(null)}>
@@ -587,7 +607,7 @@ function App() {
             <>
               <p>
                 {modal === "end"
-                  ? "This clears the roster and codes from the laptop. Saved codes and links will still open with the event password. Make sure everyone has theirs."
+                  ? "This clears the roster and codes from the laptop. Saved codes and links will still open with the envelope password. Make sure everyone has theirs."
                   : roster.length +
                     " participants have joined. Drawing locks the roster and prepares one private envelope for each person."}
               </p>

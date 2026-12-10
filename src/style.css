@@ -64,9 +64,10 @@ svg {
   flex: none;
 }
 header {
-  background: #fffdf7;
-  border-top: 3px solid #284b3a;
-  border-bottom: 1px solid #d8d7c7;
+  background: linear-gradient(110deg, #15382e, #254d3d 64%, #1e4034);
+  color: #fff4df;
+  border-top: 3px solid #c2a672;
+  border-bottom: 1px solid #112e25;
 }
 .bar,
 main {
@@ -108,7 +109,13 @@ main {
 .guide {
   padding: 8px 15px;
   border-radius: 22px;
-  background: transparent;
+  background: #ffffff08;
+  border-color: #a6b098;
+  color: #f6f2e3;
+}
+.guide:not(:disabled):hover {
+  background: #385a48;
+  border-color: #e2cda2;
 }
 .steps {
   display: flex;
@@ -246,7 +253,7 @@ main {
   height: 100%;
   object-fit: fill;
 }
-.gifts {
+.parcel-illustration {
   position: absolute;
   width: min(75%, 390px);
   bottom: 8px;
@@ -785,7 +792,7 @@ dialog ol {
     height: 40px;
     right: 21px;
   }
-  .gifts {
+  .parcel-illustration {
     width: 86%;
   }
 }
@@ -853,7 +860,7 @@ dialog ol {
     height: 114px;
     margin: 0;
   }
-  .gifts {
+  .parcel-illustration {
     width: 200px;
     bottom: 2px;
     left: 60%;
@@ -964,6 +971,7 @@ dialog ol {
 .shuffle-card {
   max-width: 800px;
   overflow: hidden;
+  isolation: isolate;
   padding: clamp(28px, 4vw, 52px) 16px 18px;
   background: radial-gradient(
     ellipse at 50% 85%,
@@ -982,6 +990,14 @@ dialog ol {
   background: none;
   pointer-events: none;
 }
+.shuffle-card:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("./winter-engraving.svg?inline") center / 100% 100% no-repeat;
+}
 .shuffle-card h1 {
   font-size: clamp(28px, 4vw, 46px);
   margin: 0 0 8px;
@@ -997,49 +1013,88 @@ dialog ol {
   font-style: italic;
   fill: var(--name-ink);
 }
-.shuffle-orbit {
-  opacity: 0.36;
+/* Each round starts with the public addresses facing the reader, then the
+   sealed letters travel in two arcs and tuck behind the parcel's front rim. */
+.shuffle-scene {
+  --choreography: var(--shuffle-duration) both;
 }
 .shuffle-mail {
-  animation: shuffle-letters var(--shuffle-duration)
-    cubic-bezier(0.45, 0, 0.24, 1) both;
+  animation: shuffle-letters var(--choreography);
+  animation-timing-function: cubic-bezier(0.43, 0.07, 0.22, 0.99);
 }
 .shuffle-address {
-  animation: turn-address var(--shuffle-duration) both;
+  animation: turn-address var(--choreography);
 }
 .shuffle-back {
-  animation: turn-seal var(--shuffle-duration) both;
+  animation: turn-seal var(--choreography);
 }
 .shuffle-sparks {
-  animation: seal-sparks var(--shuffle-duration) both;
+  animation: seal-sparks var(--choreography);
+}
+.parcel-mouth,
+.shuffle-parcel {
+  animation: unpack var(--choreography);
+}
+.parcel-lid {
+  animation: close-parcel var(--choreography);
+}
+.shuffle-courier {
+  animation: land-on-parcel var(--choreography);
+}
+.ribbon-trail,
+.ribbon-tip {
+  stroke-linecap: round;
+  animation: trace-ribbon var(--choreography);
+}
+.ribbon-trail {
+  stroke-dasharray: 1 1;
+}
+.ribbon-tip {
+  stroke-dasharray: 0.012 0.988;
+  filter: drop-shadow(0 0 2px #f7d394);
+  animation-name: trace-tip;
 }
 @keyframes shuffle-letters {
-  0%,
-  29% {
+  0% {
+    transform: translate(var(--home-x), calc(var(--home-y) + 9px)) rotate(0)
+      scale(var(--size));
+    opacity: 0;
+  }
+  7%,
+  28% {
     transform: translate(var(--home-x), var(--home-y)) rotate(var(--tilt))
       scale(var(--size));
+    opacity: 1;
   }
   35% {
-    transform: translate(var(--stack-x), var(--stack-y)) rotate(var(--swing))
-      scale(0.72);
+    transform: translate(var(--home-x), calc(var(--home-y) - 7px))
+      rotate(var(--swing)) scale(calc(var(--size) * 0.12), var(--size));
   }
-  52% {
+  47% {
     transform: translate(var(--arc-x), var(--arc-y)) rotate(var(--swing))
-      scale(0.74);
+      scale(min(0.82, var(--size)));
   }
-  72% {
-    transform: translate(var(--cross-x), var(--cross-y)) rotate(var(--tilt))
-      scale(0.72);
+  57% {
+    transform: translate(var(--lift-x), var(--lift-y)) rotate(var(--tilt))
+      scale(min(0.68, var(--size)));
   }
-  90%,
+  68% {
+    transform: translate(var(--cross-x), var(--cross-y))
+      rotate(calc(-1 * var(--swing))) scale(min(0.65, var(--size)));
+  }
+  76% {
+    transform: translate(var(--stack-x), -48px) rotate(var(--tilt)) scale(0.49);
+    opacity: 1;
+  }
+  84%,
   100% {
-    transform: translate(var(--stack-x), var(--stack-y)) rotate(var(--tilt))
-      scale(1);
+    transform: translate(0, 42px) rotate(-4deg) scale(0.28);
+    opacity: 0;
   }
 }
 @keyframes turn-address {
   0%,
-  31% {
+  34% {
     opacity: 1;
   }
   36%,
@@ -1049,7 +1104,7 @@ dialog ol {
 }
 @keyframes turn-seal {
   0%,
-  31% {
+  34% {
     opacity: 0;
   }
   36%,
@@ -1057,18 +1112,234 @@ dialog ol {
     opacity: 1;
   }
 }
-@keyframes seal-sparks {
+@keyframes unpack {
   0%,
-  78% {
+  31% {
+    transform: translateY(69px) scale(0.65);
     opacity: 0;
-    transform: scale(0.66);
+  }
+  46%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes close-parcel {
+  0%,
+  75% {
+    transform: translate(-94px, 16px) rotate(-19deg) scale(0.84);
+  }
+  83% {
+    transform: translate(-30px, -68px) rotate(-11deg);
   }
   89% {
+    transform: translate(0, 3px) scale(1.02, 0.97);
+  }
+  92% {
+    transform: translate(0, -3px) rotate(1.5deg);
+  }
+  96%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes land-on-parcel {
+  0%,
+  69% {
+    transform: translate(345px, -30px) rotate(-18deg);
+    opacity: 0;
+  }
+  77% {
+    transform: translate(203px, -77px) rotate(3deg);
+    opacity: 1;
+  }
+  86% {
+    transform: translate(89px, -53px) rotate(-8deg);
+  }
+  94% {
+    transform: translate(20px, 4px) rotate(4deg);
+  }
+  100% {
+    transform: translate(20px, 1px) rotate(0);
+  }
+}
+@keyframes trace-ribbon {
+  0%,
+  31% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  38% {
+    opacity: 0.8;
+  }
+  78% {
+    stroke-dashoffset: 0;
+    opacity: 0.7;
+  }
+  88%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes trace-tip {
+  0%,
+  31% {
+    stroke-dashoffset: 0.012;
+    opacity: 0;
+  }
+  38% {
+    opacity: 1;
+  }
+  78% {
+    stroke-dashoffset: -0.988;
+    opacity: 1;
+  }
+  82%,
+  100% {
+    stroke-dashoffset: -0.988;
+    opacity: 0;
+  }
+}
+@keyframes seal-sparks {
+  0%,
+  86% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  90% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: scale(1.24);
+    transform: scale(1.3);
+  }
+}
+
+.gifts {
+  display: block;
+  width: 100%;
+}
+.hero-robin {
+  position: absolute;
+  left: 49%;
+  width: 21%;
+  bottom: 54%;
+  transform: rotate(-5deg);
+  transform-origin: 46% 88%;
+}
+.hero:hover .hero-robin,
+.courier-vignette:hover img {
+  animation: courier-hop 0.55s ease-out;
+}
+@keyframes courier-hop {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  42% {
+    transform: translateY(-7px) rotate(1deg);
+  }
+  73% {
+    transform: translateY(0) rotate(-7deg);
+  }
+}
+.columns {
+  outline: 1px solid #d9cfb8;
+  outline-offset: 3px;
+}
+.courier-vignette,
+.phone-vignette {
+  position: relative;
+  isolation: isolate;
+  width: 190px;
+  margin: 0 auto 9px;
+  display: grid;
+  place-items: center;
+}
+.courier-vignette {
+  height: 94px;
+}
+.courier-vignette img {
+  width: 112px;
+  height: auto;
+  transform: rotate(-5deg);
+  transform-origin: 48% 88%;
+}
+.courier-vignette:before,
+.phone-vignette:before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  bottom: 9%;
+  inset-inline: 0;
+  height: 70%;
+  background: radial-gradient(
+    ellipse,
+    #efdfbc 0%,
+    #f6ecd5 50%,
+    transparent 72%
+  );
+  border-radius: 50%;
+}
+.courier-vignette:after,
+.phone-vignette:after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background:
+    radial-gradient(closest-side, #b99b63 75%, transparent) 12% 54%/3px 3px
+      no-repeat,
+    radial-gradient(closest-side, #c0a572 75%, transparent) 82% 30%/3px 3px
+      no-repeat,
+    radial-gradient(closest-side, #b99b63 75%, transparent) 88% 69%/4px 4px
+      no-repeat;
+}
+.scan-copy .courier-vignette {
+  margin-left: 0;
+  width: 140px;
+}
+.scan-copy .courier-vignette img {
+  width: 108px;
+}
+.phone-vignette {
+  width: min(240px, 100%);
+  height: 132px;
+}
+.phone-vignette .envelope {
+  margin: 0;
+}
+.phone-card,
+.scan-card {
+  box-shadow:
+    0 1px 2px #55462d18,
+    0 14px 32px -20px #53401d6b;
+}
+.qr-frame {
+  outline: 1px dashed #b9a57c;
+  outline-offset: 5px;
+}
+.choices button {
+  border-left: 3px solid #a5b299;
+  transition:
+    transform 0.16s ease,
+    background 0.16s ease;
+}
+.choices button:nth-child(3n + 2) {
+  border-left-color: #c69c8d;
+}
+.choices button:nth-child(3n) {
+  border-left-color: #c4ae84;
+}
+@media (hover: hover) {
+  .choices button:hover {
+    transform: translateX(2px);
+  }
+}
+@media (max-width: 759px) {
+  .scan-copy .courier-vignette {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1076,7 +1347,61 @@ dialog ol {
     transform: translate(var(--home-x), var(--home-y)) scale(var(--size));
   }
   .shuffle-back,
-  .shuffle-sparks {
+  .shuffle-sparks,
+  .shuffle-parcel,
+  .parcel-mouth,
+  .shuffle-courier,
+  .shuffle-orbit {
     display: none;
   }
+}
+
+/* Three cancellation strokes cross the edge of the illustrated postage stamp. */
+.postage:before {
+  content: "";
+  position: absolute;
+  right: 70%;
+  width: 47px;
+  height: 20px;
+  opacity: 0.65;
+  transform: rotate(-9deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 20' fill='none' stroke='%23929878'%3E%3Cpath d='M0 4q6-4 12 0t12 0 12 0 12 0M0 10q6-4 12 0t12 0 12 0 12 0M0 16q6-4 12 0t12 0 12 0 12 0'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+@media (max-width: 360px) {
+  .postage:before {
+    width: 24px;
+  }
+}
+.field .optional,
+.field small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.field small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.gift-note {
+  margin: 18px 0;
+  padding: 14px 18px;
+  text-align: start;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f6f0e1;
+}
+.gift-note h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font:
+    600 14px/1.4 Arial,
+    sans-serif;
+  margin: 0 0 5px;
+}
+.gift-note p {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }

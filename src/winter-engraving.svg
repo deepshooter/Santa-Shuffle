@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" preserveAspectRatio="none" fill="none">
+ <defs>
+  <g id="spruce" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M0 0 1 89M0 5l-7 14 7-6 8 7L1 6m-1 10-13 20 12-10 14 9-13-18m0 13-19 24 17-11 20 10L0 31m0 16-23 26 22-12 24 11L0 48m0 14-27 25 26-12 28 12L1 61" stroke="#d5bf8a"/>
+  </g>
+  <g id="forest"><use href="#spruce" transform="translate(0 35) scale(.56)"/><use href="#spruce" transform="translate(18 6) scale(.95)"/><use href="#spruce" transform="translate(44 36) scale(.6)"/><use href="#spruce" transform="translate(63 54) scale(.43)"/></g>
+  <path id="star" d="M0-5Q1-1 4 0 1 1 0 5-1 1-4 0-1-1 0-5Z" fill="#ddc28a"/>
+ </defs>
+ <g opacity=".56"><use href="#star" transform="translate(117 75)"/><use href="#star" transform="translate(659 110) scale(.7)"/><use href="#star" transform="translate(723 62)"/><use href="#star" transform="translate(83 174) scale(.7)"/></g>
+ <g fill="#e4cc9a" opacity=".5"><circle cx="50" cy="67" r="1"/><circle cx="96" cy="100" r="1.3"/><circle cx="160" cy="94" r="1"/><circle cx="681" cy="78" r="1.3"/><circle cx="752" cy="119" r="1"/><circle cx="710" cy="173" r="1"/></g>
+ <g opacity=".4"><use href="#forest" transform="translate(17 229)"/><use href="#forest" transform="translate(778 232) scale(-1 1)"/></g>
+ <g stroke="#c1b788" opacity=".35"><path d="M12 320q57-24 113 1t96 7m-205-2q44-17 77-10m694 3q-51-22-111 1t-82 8m192-3q-35-15-64-11"/></g>
+</svg>

@@ -6,8 +6,9 @@ import {
   type FormEvent,
 } from "react";
 import { flushSync } from "react-dom";
+import robin from "./post-robin.svg?inline";
 import qrcode from "qrcode-generator";
-import { envelopeOwner, openEnvelope } from "./crypto";
+import { envelopeOwner, openEnvelope, type Match } from "./crypto";
 import { Icon } from "./Icon";
 
 export function ScanCard({
@@ -31,14 +32,14 @@ export function ScanCard({
   return (
     <>
       <div className="scan-copy">
-        <span className="seal" aria-hidden="true">
-          <Icon name="mail" size={22} />
-        </span>
+        <div className="courier-vignette" aria-hidden="true">
+          <img src={robin} alt="" />
+        </div>
         <h1>
           <bdi className="participant-name">{owner}</bdi>, this is your QR code.
         </h1>
         <p>
-          Scan with your phone camera and enter your event password. Save the
+          Scan with your phone camera and enter your envelope password. Save the
           link or a photo of this code for later.
         </p>
         {local && (
@@ -63,7 +64,7 @@ export function ScanCard({
 }
 export function PhoneEnvelope({ fragment }: { fragment: string }) {
   const owner = useMemo(() => envelopeOwner(fragment), [fragment]);
-  const [recipient, setRecipient] = useState<string | null>(null);
+  const [recipient, setRecipient] = useState<Match | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
@@ -119,17 +120,17 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
     setError("");
     setMessage("");
     try {
-      const name = await pending;
+      const match = await pending;
       if (
         operation.current === token &&
         !document.hidden &&
         document.hasFocus()
       )
-        setRecipient(name);
+        setRecipient(match);
     } catch {
       if (operation.current === token)
         setError(
-          "Couldn’t unlock this envelope. Check the complete link and your event password.",
+          "Couldn’t unlock this envelope. Check the complete link and your envelope password.",
         );
     } finally {
       if (operation.current === token) {
@@ -169,21 +170,31 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
       </header>
       <main>
         <section className="card center phone-card">
-          <div
-            className={recipient ? "envelope opened" : "envelope"}
-            aria-hidden="true"
-          >
-            <span className="letter" />
-            <span className="seal">
-              <Icon name="tree" size={16} />
-            </span>
+          <div className="phone-vignette" aria-hidden="true">
+            <div
+              className={recipient ? "envelope opened" : "envelope"}
+              aria-hidden="true"
+            >
+              <span className="letter" />
+              <span className="seal">
+                <Icon name="tree" size={16} />
+              </span>
+            </div>
           </div>
           {recipient ? (
             <>
               <p>You’re buying a gift for…</p>
               <h1 className="recipient participant-name" dir="auto">
-                {recipient}
+                {recipient.name}
               </h1>
+              {recipient.hint && (
+                <div className="gift-note">
+                  <h2>
+                    <Icon name="gift" size={16} /> Gift hint
+                  </h2>
+                  <p dir="auto">{recipient.hint}</p>
+                </div>
+              )}
               <p>Keep it a surprise!</p>
               <button
                 className="primary"
@@ -208,10 +219,10 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
                   "Your Christmas envelope"
                 )}
               </h1>
-              <p>Enter your event password to see who you’re buying for.</p>
+              <p>Enter your envelope password to see who you’re buying for.</p>
               <form onSubmit={reveal} autoComplete="off">
                 <label className="field">
-                  Event password
+                  Envelope password
                   <input
                     id="unlock"
                     type="password"
@@ -241,7 +252,7 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
           {message && <p role="status">{message}</p>}
           <p className="save-note">
             Bookmark this page to open your envelope again, even after the
-            laptop session ends. Keep your event password somewhere private.
+            laptop session ends. Keep your envelope password somewhere private.
           </p>
         </section>
       </main>
