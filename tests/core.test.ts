@@ -54,6 +54,10 @@ test("normalization, password bounds, roster cap, public editing and lock", asyn
   for (const password of ["😀".repeat(4), "😀".repeat(129)])
     await assert.rejects(game.join("雪", password, password));
   await assert.rejects(game.join("雪", phrase, phrase.trim()));
+  await assert.rejects(
+    game.join("雪", phrase, phrase, "a".repeat(101)),
+    /gift hint/,
+  );
   await game.join("🎄".repeat(60), "😀".repeat(5), "😀".repeat(5));
   const id = game.roster()[0].id;
   game.rename(id, " Éva ");
@@ -86,7 +90,19 @@ test("portable envelopes authenticate the recipient, key, owner context and vers
   const owner = "雪".repeat(60);
   const fragment = await cryptoOps.seal(key, name, owner);
   assert.equal(cryptoOps.envelopeOwner(fragment), owner);
-  assert.equal(await cryptoOps.openEnvelope(fragment, phrase), name);
+  assert.deepEqual(await cryptoOps.openEnvelope(fragment, phrase), {
+    name,
+    hint: "",
+  });
+  const hint = "🎁".repeat(100);
+  const withHint = await cryptoOps.seal(key, name, owner, hint);
+  assert.deepEqual(await cryptoOps.openEnvelope(withHint, phrase), {
+    name,
+    hint,
+  });
+  await assert.rejects(
+    cryptoOps.openEnvelope(withHint.replace("=v3.", "=v2."), phrase),
+  );
   await assert.rejects(cryptoOps.openEnvelope(fragment, phrase.trim()));
   const encoded = fragment.slice(cryptoOps.envelopePrefix.length);
   const offset = 1 + Buffer.byteLength(owner);
@@ -168,8 +184,8 @@ test("saved unlabelled v1 envelopes still open", async () => {
   const legacy =
     "#envelope=v1.5dbsdCi-RaeA2TaoCxl1ALKVvIGZXET3gGSpkJpqdNUg5LEtt5YFI8Hh2_VrjnRJlHcUyba4ff9VRFWuAJqRY10jt7F_odjtnzVhaBySiSfeI3an2MzWyc6IvQsQMZD96-M-RDQ9Z-T4ZXJbk588Iq9ojWDdpLL-3Ix6m52ovXoHcROb5PBcYfvorfhYodByNL3u76hiE69uFaNtE3HRNFbG040BFG8cMUaC-V9vkKPYlXWhayYZb-i50JVHqVeDzq8yA-6dzW6wMTD9wx21OusiuDfrsMIaBORgqcZEpAs1vesjYHnDbLtJA5BnCjnGdJ62EbfFWrbw5XFGLk4cyz6uyuiCPQtye39UB3yvZIqSIHCmG4mwXNx5o1lDjtLc5UmqkntjKUq6NOF6gZgnb_SLR_zLYvIMf5S9nScKpWBYYTo3";
   assert.equal(cryptoOps.envelopeOwner(legacy), null);
-  assert.equal(
-    await cryptoOps.openEnvelope(legacy, "legacy test phrase"),
-    "Fictional Robin",
-  );
+  assert.deepEqual(await cryptoOps.openEnvelope(legacy, "legacy test phrase"), {
+    name: "Fictional Robin",
+    hint: "",
+  });
 });

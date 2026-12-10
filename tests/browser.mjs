@@ -60,14 +60,21 @@ try {
   assert.ok(requests.every((r) => r.startsWith(url)));
   const staticRequests = requests.length;
   const names = ["Holly", "<b>雪</b> May Li Yu Evergreen", "P".repeat(60)];
+  const hints = ["A jasmine tea sampler 🍵", "", "<b>A pocket sketchbook</b>"];
   const passwords = ["frost", "🍪star", " hol "];
   async function join(name, i) {
     await page.locator("#name").fill(name);
-    await page.locator("#password").fill(passwords[i]);
-    await page.locator("#confirm").fill(passwords[i]);
+    await page.getByLabel("Gift hint", { exact: false }).fill(hints[i]);
+    await page
+      .getByLabel("Envelope password", { exact: true })
+      .fill(passwords[i]);
+    await page
+      .getByLabel("Confirm envelope password", { exact: true })
+      .fill(passwords[i]);
     await page.locator("#confirm").press("Enter");
     await button("Edit " + name).waitFor();
     assert.equal(await page.locator("#password").inputValue(), "");
+    assert.equal(await page.locator("#gift-hint").inputValue(), "");
   }
   const start = performance.now();
   for (const [i, name] of names.entries()) {
@@ -170,7 +177,14 @@ try {
       pixels.size,
       pixels.size,
     );
-    assert.ok(decoded?.data.startsWith(url + "#envelope=v2."));
+    assert.ok(
+      decoded &&
+        [2, 3].some((v) =>
+          decoded.data.startsWith(url + "#envelope=v" + v + "."),
+        ),
+    );
+    for (const hint of hints.filter(Boolean))
+      assert.ok(!snapshot.includes(hint));
     links.push(decoded.data);
     if (i === 0) await page.keyboard.press("Escape");
     else if (i === 1)
@@ -221,6 +235,7 @@ try {
       })
       .waitFor();
     const locked = await phone.locator("main").ariaSnapshot();
+    for (const hint of hints.filter(Boolean)) assert.ok(!locked.includes(hint));
     for (const name of names.filter((name) => name !== names[i]))
       assert.ok(!locked.includes(name));
     await phone.locator("#unlock").waitFor();
@@ -235,12 +250,15 @@ try {
         window.dispatchEvent(new Event("blur"));
       });
       await phone.waitForTimeout(400);
-      assert.equal(await phone.locator(".recipient").count(), 0);
+      assert.equal(await phone.locator(".recipient,.gift-note").count(), 0);
     }
     await phone.locator("#unlock").fill(passwords[i]);
     await phone.locator("#unlock").press("Enter");
     await phone.locator(".recipient").waitFor();
     const name = await phone.locator(".recipient").textContent();
+    const giftHint = hints[names.indexOf(name)];
+    const note = phone.locator(".gift-note p");
+    assert.deepEqual(await note.allTextContents(), giftHint ? [giftHint] : []);
     results.push(name);
     assert.notEqual(name, names[i]);
     if (i === 1)
@@ -248,11 +266,12 @@ try {
     else if (i === 2) await phone.reload();
     else await phone.getByRole("button", { name: "Hide my match" }).click();
     await phone.locator("#unlock").waitFor();
-    assert.equal(await phone.locator(".recipient").count(), 0);
+    assert.equal(await phone.locator(".recipient,.gift-note").count(), 0);
     await phone.reload();
     await phone.locator("#unlock").fill(passwords[i]);
     await phone.locator("#unlock").press("Enter");
     assert.equal(await phone.locator(".recipient").textContent(), name);
+    assert.deepEqual(await note.allTextContents(), giftHint ? [giftHint] : []);
   }
   assert.deepEqual(new Set(results), new Set(names));
   // Some browser automation events report the full navigation URL. Inspect
