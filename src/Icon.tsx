@@ -1,0 +1,36 @@
+const paths = {
+  gift: "M3 9h18v4H3z M5 13v8h14v-8 M12 9v12 M12 9c-7 0-8-6-5-6 3 0 5 6 5 6s2-6 5-6c3 0 2 6-5 6Z",
+  lock: "M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
+  people:
+    "M15 20v-2a5 5 0 0 0-10 0v2 M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M17 5a3 3 0 0 1 0 6 M18 14a5 5 0 0 1 3 5",
+  book: "M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14",
+  arrow: "M4 12h15m-6-6 6 6-6 6",
+  info: "M12 11v6 M12 7v.5 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
+  mail: "M2 5h20v14H2z M2 5l10 8L22 5",
+  pen: "m4 16 11-11 4 4L8 20l-5 1z M13 7l4 4",
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  tree: "m12 2-6 7h3l-5 6h4l-5 5h8v3h2v-3h8l-5-5h4l-5-6h3Z",
+};
+export function Icon({
+  name,
+  size = 20,
+}: {
+  name: keyof typeof paths;
+  size?: number;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={name === "tree" ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}

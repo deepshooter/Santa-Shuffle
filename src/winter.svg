@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 220" preserveAspectRatio="none" fill="none">
+  <defs>
+    <g id="pine">
+      <path d="M0 0-8 25l5-2-11 21 8-3-15 23 11-4-16 22 24-6v8h4v-8l23 6-15-22 10 4L6 41l8 3L3 23l5 2Z" fill="currentColor"/>
+      <path d="m0 10-3 19 3-3-5 18 4-3-8 21m9-26 5 12-4-2 9 15m-12-4-8 15" stroke="#f0dbb1" stroke-width="1" opacity=".53"/>
+    </g>
+    <g id="house">
+      <path d="m0 0 17-15L41-9 54 4 21 9Z" fill="#ede0bb"/>
+      <path d="m0 0 20 6v20L0 19Z" fill="#b06d4a"/><path d="m20 6 33-4v19l-33 5Z" fill="#744d39"/>
+      <path d="m3 7 4 1v6l-4-1Zm7 2 5 1v6l-5-1Zm17 0 5-1v7l-5 1Zm11-2 5-1v7l-5 1Z" fill="#f3d592"/>
+      <path d="m4 1 13-13L39-7m-9-4v-9l5 1v9" stroke="#c5b591" stroke-width="2"/>
+    </g>
+    <path id="glint" d="m0-5 1.3 3.7L5 0 1.3 1.3 0 5-1.3 1.3-5 0l3.7-1.3Z" fill="#e9ca8d"/>
+    <pattern id="snow" width="21" height="13" patternUnits="userSpaceOnUse"><path d="m2 8 2-.7m10-3 3-.7" stroke="#ab9d79" opacity=".24" stroke-width=".8"/></pattern>
+  </defs>
+  <g fill="#ead9b8" opacity=".72">
+    <circle cx="63" cy="48" r="1.5"/><circle cx="135" cy="33" r="1"/><circle cx="223" cy="23" r="1.3"/><circle cx="389" cy="52" r="1.3"/><circle cx="469" cy="18" r="1.3"/><circle cx="570" cy="30" r="1.6"/><circle cx="400" cy="18" r=".9"/><circle cx="510" cy="47" r="1"/>
+  </g>
+  <use href="#glint" transform="translate(91 29)"/><use href="#glint" transform="translate(435 35) scale(.8)"/>
+  <path d="M0 83q95-48 193-6t201-1q112-48 226-18v162H0Z" fill="#68857a"/>
+  <path d="M0 87q95-48 193-6t201-1q112-48 226-18" stroke="#b5c1a9" opacity=".65"/>
+  <path d="M0 117q115-47 243-1t214-4q77-29 163-29v137H0Z" fill="#adb8a1"/>
+  <g color="#46685b">
+    <use href="#pine" transform="translate(-1 39) scale(.87)"/><use href="#pine" transform="translate(24 59) scale(.48)"/><use href="#pine" transform="translate(43 51) scale(.73)"/><use href="#pine" transform="translate(65 67) scale(.47)"/><use href="#pine" transform="translate(84 81) scale(.31)"/>
+    <use href="#pine" transform="translate(502 62) scale(.48)"/><use href="#pine" transform="translate(521 56) scale(.56)"/><use href="#pine" transform="translate(548 63) scale(.51)"/><use href="#pine" transform="translate(589 40) scale(.79)"/>
+  </g>
+  <use href="#house" transform="translate(86 107) scale(.58)"/><use href="#house" transform="translate(123 106) scale(.42)"/>
+  <path d="M0 128q103-25 234 9t203-6q107-36 183-17v106H0Z" fill="#dfd9bf"/>
+  <g color="#2d5043"><use href="#pine" transform="translate(12 27) scale(1.38)"/><use href="#pine" transform="translate(48 74) scale(.68)"/><use href="#pine" transform="translate(570 60) scale(.88)"/><use href="#pine" transform="translate(612 15) scale(1.49)"/></g>
+  <path d="M0 153q104-38 242-1t233-2q80-23 145-12v82H0Z" fill="#f4e9d1"/>
+  <path d="M0 153q104-38 242-1t233-2q80-23 145-12v82H0Z" fill="url(#snow)"/>
+  <g stroke="#b29f77" opacity=".48" stroke-linecap="round"><path d="M11 162q31-13 71-16m-62 19 22-6m463 1q36-12 75-13m-56 17q15-6 31-8M65 189l26-4m-13 6 12-2m425 8q33-9 67-9"/></g>
+</svg>

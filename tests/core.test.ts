@@ -1,0 +1,175 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Session, cleanName } from "../src/session.ts";
+import { drawRecipients, randomBelow } from "../src/draw.ts";
+import * as cryptoOps from "../src/crypto.ts";
+
+const fake = {
+  prepareKey: async () => ({}) as cryptoOps.BoundKey,
+  seal: async (_key: unknown, to: string) => "encrypted-fixture-" + to,
+};
+const phrase = " event phrase ";
+async function addFour(game: Session) {
+  for (const name of ["Holly", "Snow", "Pine", "Robin"])
+    await game.join(name, phrase, phrase);
+}
+function gate<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+test("permutations cover the roster once and never assign self", () => {
+  for (const size of [3, 4, 5, 10, 50]) {
+    const ids = Array.from({ length: size }, () => crypto.randomUUID());
+    for (let i = 0; i < 250; i++) {
+      const draw = drawRecipients(ids);
+      assert.deepEqual(new Set(draw), new Set(ids));
+      assert.ok(draw.every((id, j) => id !== ids[j]));
+    }
+  }
+  assert.throws(() => drawRecipients(["a", "b", "c", "d"], (n) => n - 1));
+  const picks = [2, 2, 0];
+  assert.deepEqual(
+    drawRecipients(["a", "b", "c", "d"], () => picks.shift()!),
+    ["b", "a", "d", "c"],
+  );
+});
+test("randomBelow rejects incomplete high-end bucket", (t) => {
+  const values = [0xffffffff, 7];
+  t.mock.method(crypto, "getRandomValues", (arr: Uint32Array) => {
+    arr[0] = values.shift()!;
+    return arr;
+  });
+  assert.equal(randomBelow(3), 1);
+  assert.equal(values.length, 0);
+});
+test("normalization, password bounds, roster cap, public editing and lock", async () => {
+  assert.deepEqual(cleanName("  Éva   May "), cleanName("Éva May"));
+  assert.equal(cleanName("E\u0301va").nameKey, cleanName("ÉVA").nameKey);
+  assert.throws(() => cleanName("🎄".repeat(61)));
+  const game = new Session(fake);
+  await assert.rejects(game.draw());
+  for (const password of ["😀".repeat(4), "😀".repeat(129)])
+    await assert.rejects(game.join("雪", password, password));
+  await assert.rejects(game.join("雪", phrase, phrase.trim()));
+  await game.join("🎄".repeat(60), "😀".repeat(5), "😀".repeat(5));
+  const id = game.roster()[0].id;
+  game.rename(id, " Éva ");
+  await assert.rejects(game.join("éva", phrase, phrase));
+  await game.join("<b>snow</b>", phrase, phrase);
+  assert.throws(() => game.rename(game.roster()[1].id, "ÉVA"));
+  await assert.rejects(game.draw());
+  game.remove(id);
+  assert.equal(game.roster()[0].name, "<b>snow</b>");
+  for (let i = 1; i < 50; i++) await game.join("Elf " + i, phrase, phrase);
+  await assert.rejects(game.join("extra", phrase, phrase));
+  const before = game.roster();
+  await game.draw();
+  game.rename(before[0].id, "New");
+  game.remove(before[1].id);
+  assert.deepEqual(game.roster(), before);
+  await assert.rejects(game.draw());
+});
+test("portable envelopes authenticate the recipient, key, owner context and version", async () => {
+  const sid = crypto.randomUUID(),
+    id = crypto.randomUUID();
+  const key = await cryptoOps.prepareKey(phrase, sid, id);
+  const other = await cryptoOps.prepareKey(phrase, sid, crypto.randomUUID());
+  assert.notDeepEqual(key.salt, other.salt);
+  assert.notDeepEqual(
+    await crypto.subtle.exportKey("raw", key.publicKey),
+    await crypto.subtle.exportKey("raw", other.publicKey),
+  );
+  const name = "🎄".repeat(60);
+  const owner = "雪".repeat(60);
+  const fragment = await cryptoOps.seal(key, name, owner);
+  assert.equal(cryptoOps.envelopeOwner(fragment), owner);
+  assert.equal(await cryptoOps.openEnvelope(fragment, phrase), name);
+  await assert.rejects(cryptoOps.openEnvelope(fragment, phrase.trim()));
+  const encoded = fragment.slice(cryptoOps.envelopePrefix.length);
+  const offset = 1 + Buffer.byteLength(owner);
+  for (const index of [0, offset, offset + 32, offset + 48, offset + 64, -1]) {
+    const bytes = Buffer.from(encoded, "base64url");
+    bytes[index < 0 ? bytes.length - 1 : index] ^= 1;
+    await assert.rejects(
+      cryptoOps.openEnvelope(
+        cryptoOps.envelopePrefix + bytes.toString("base64url"),
+        phrase,
+      ),
+    );
+  }
+  const relabelled = Buffer.from(encoded, "base64url");
+  relabelled.set(Buffer.from("雲"), 1);
+  const changed = cryptoOps.envelopePrefix + relabelled.toString("base64url");
+  assert.notEqual(cryptoOps.envelopeOwner(changed), owner);
+  await assert.rejects(cryptoOps.openEnvelope(changed, phrase));
+  for (const invalid of [
+    "#envelope=v3." + encoded,
+    "#envelope=v1.?",
+    "#envelope=v1.a",
+    fragment.repeat(5),
+  ])
+    await assert.rejects(cryptoOps.openEnvelope(invalid, phrase));
+});
+test("failed registration and partial encryption never commit, retry works", async () => {
+  let fail = true,
+    count = 0;
+  const game = new Session({
+    ...fake,
+    prepareKey: async () => {
+      if (fail) throw Error();
+      return fake.prepareKey();
+    },
+    seal: async (...args: Parameters<typeof fake.seal>) => {
+      if (++count === 2) throw Error();
+      return fake.seal(...args);
+    },
+  });
+  await assert.rejects(game.join("Snow", phrase, phrase));
+  assert.deepEqual(game.roster(), []);
+  fail = false;
+  await addFour(game);
+  await assert.rejects(game.draw());
+  assert.equal(game.phase, "setup");
+  const first = game.roster()[0];
+  assert.throws(() => game.envelope(first.id));
+  await game.draw();
+  const saved = game.envelope(first.id);
+  game.markCollected(first.id);
+  assert.equal(game.envelope(first.id), saved);
+  assert.equal(game.roster()[0].collected, true);
+  game.reset();
+  assert.throws(() => game.envelope(first.id));
+});
+test("pending joins and draws reject duplicates and cannot commit after reset", async () => {
+  const key = gate<cryptoOps.BoundKey>();
+  const game = new Session({ ...fake, prepareKey: () => key.promise });
+  const joining = game.join("Snow", phrase, phrase);
+  await assert.rejects(game.join("Snow", phrase, phrase));
+  game.reset();
+  key.resolve(await fake.prepareKey());
+  await joining;
+  assert.deepEqual(game.roster(), []);
+  const cipher = gate<string>(),
+    group = new Session({ ...fake, seal: () => cipher.promise });
+  await addFour(group);
+  const drawing = group.draw();
+  await assert.rejects(group.draw());
+  group.reset();
+  cipher.resolve("fixture");
+  await drawing;
+  assert.deepEqual(group.roster(), []);
+  assert.equal(group.phase, "setup");
+});
+
+test("saved unlabelled v1 envelopes still open", async () => {
+  const legacy =
+    "#envelope=v1.5dbsdCi-RaeA2TaoCxl1ALKVvIGZXET3gGSpkJpqdNUg5LEtt5YFI8Hh2_VrjnRJlHcUyba4ff9VRFWuAJqRY10jt7F_odjtnzVhaBySiSfeI3an2MzWyc6IvQsQMZD96-M-RDQ9Z-T4ZXJbk588Iq9ojWDdpLL-3Ix6m52ovXoHcROb5PBcYfvorfhYodByNL3u76hiE69uFaNtE3HRNFbG040BFG8cMUaC-V9vkKPYlXWhayYZb-i50JVHqVeDzq8yA-6dzW6wMTD9wx21OusiuDfrsMIaBORgqcZEpAs1vesjYHnDbLtJA5BnCjnGdJ62EbfFWrbw5XFGLk4cyz6uyuiCPQtye39UB3yvZIqSIHCmG4mwXNx5o1lDjtLc5UmqkntjKUq6NOF6gZgnb_SLR_zLYvIMf5S9nScKpWBYYTo3";
+  assert.equal(cryptoOps.envelopeOwner(legacy), null);
+  assert.equal(
+    await cryptoOps.openEnvelope(legacy, "legacy test phrase"),
+    "Fictional Robin",
+  );
+});
