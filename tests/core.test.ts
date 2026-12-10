@@ -50,6 +50,7 @@ test("normalization, password bounds, roster cap, public editing and lock", asyn
   assert.equal(cleanName("E\u0301va").nameKey, cleanName("ÉVA").nameKey);
   assert.throws(() => cleanName("🎄".repeat(61)));
   const game = new Session(fake);
+  game.setRequirePasswords(true);
   await assert.rejects(game.draw());
   for (const password of ["😀".repeat(4), "😀".repeat(129)])
     await assert.rejects(game.join("雪", password, password));
@@ -143,7 +144,9 @@ test("failed registration and partial encryption never commit, retry works", asy
       return fake.seal(...args);
     },
   });
+  game.setRequirePasswords(true);
   await assert.rejects(game.join("Snow", phrase, phrase));
+  assert.equal(game.canChangePasswords, true);
   assert.deepEqual(game.roster(), []);
   fail = false;
   await addFour(game);
@@ -162,11 +165,16 @@ test("failed registration and partial encryption never commit, retry works", asy
 test("pending joins and draws reject duplicates and cannot commit after reset", async () => {
   const key = gate<cryptoOps.BoundKey>();
   const game = new Session({ ...fake, prepareKey: () => key.promise });
+  game.setRequirePasswords(true);
   const joining = game.join("Snow", phrase, phrase);
+  game.setRequirePasswords(false);
+  assert.equal(game.requiresPasswords, true);
   await assert.rejects(game.join("Snow", phrase, phrase));
   game.reset();
   key.resolve(await fake.prepareKey());
   await joining;
+  assert.equal(game.requiresPasswords, false);
+  assert.equal(game.canChangePasswords, true);
   assert.deepEqual(game.roster(), []);
   const cipher = gate<string>(),
     group = new Session({ ...fake, seal: () => cipher.promise });
@@ -178,6 +186,50 @@ test("pending joins and draws reject duplicates and cannot commit after reset", 
   await drawing;
   assert.deepEqual(group.roster(), []);
   assert.equal(group.phase, "setup");
+});
+
+test("first join locks the session choice until reset, even after the roster is emptied", async () => {
+  const game = new Session();
+  for (const enabled of [false, true]) {
+    assert.equal(game.requiresPasswords, false);
+    assert.ok(game.canChangePasswords);
+    game.setRequirePasswords(enabled);
+    await assert.rejects(game.join(""));
+    assert.ok(game.canChangePasswords);
+    if (enabled) await assert.rejects(game.join("Robin"));
+    await game.join("Robin", enabled ? phrase : "", enabled ? phrase : "");
+    game.remove(game.roster()[0].id);
+    game.setRequirePasswords(!enabled);
+    assert.equal(game.requiresPasswords, enabled);
+    assert.equal(game.canChangePasswords, false);
+    game.reset();
+  }
+});
+
+test("link-only envelopes open independently and reject damaged or relabelled links", async () => {
+  const owner = "雪".repeat(60);
+  const name = "🎄".repeat(60);
+  for (const hint of ["", "🎁".repeat(100)]) {
+    const link = await cryptoOps.seal(null, name, owner, hint);
+    assert.equal(cryptoOps.needsEnvelopePassword(link), false);
+    assert.equal(cryptoOps.envelopeOwner(link), owner);
+    assert.deepEqual(await cryptoOps.openEnvelope(link), { name, hint });
+    assert.notEqual(link, await cryptoOps.seal(null, name, owner, hint));
+    const [prefix, data] = link.split(".");
+    for (const index of [1, 1 + Buffer.byteLength(owner), -1]) {
+      const bytes = Buffer.from(data, "base64url");
+      if (index === 1) bytes.set(Buffer.from("雲"), 1);
+      else bytes[index < 0 ? bytes.length - 1 : index] ^= 1;
+      await assert.rejects(cryptoOps.openEnvelope(prefix + "." + bytes.toString("base64url")));
+    }
+    await assert.rejects(cryptoOps.openEnvelope(link.slice(0, -5)));
+    await assert.rejects(cryptoOps.openEnvelope(link.replace("=v4.", "=v2.")));
+  }
+  const key = await cryptoOps.prepareKey(phrase, crypto.randomUUID(), crypto.randomUUID());
+  const protectedLink = await cryptoOps.seal(key, name, owner);
+  assert.equal(cryptoOps.needsEnvelopePassword(protectedLink), true);
+  await assert.rejects(cryptoOps.openEnvelope(protectedLink));
+  await assert.rejects(cryptoOps.openEnvelope(protectedLink.replace("=v2.", "=v4.")));
 });
 
 test("saved unlabelled v1 envelopes still open", async () => {

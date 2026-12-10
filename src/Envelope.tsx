@@ -8,7 +8,7 @@ import {
 import { flushSync } from "react-dom";
 import robin from "./post-robin.svg?inline";
 import qrcode from "qrcode-generator";
-import { envelopeOwner, openEnvelope, type Match } from "./crypto";
+import { envelopeOwner, needsEnvelopePassword, openEnvelope, type Match } from "./crypto";
 import { Icon } from "./Icon";
 
 export function ScanCard({
@@ -39,8 +39,10 @@ export function ScanCard({
           <bdi className="participant-name">{owner}</bdi>, this is your QR code.
         </h1>
         <p>
-          Scan with your phone camera and enter your envelope password. Save the
-          link or a photo of this code for later.
+          {needsEnvelopePassword(fragment)
+            ? "Scan with your phone camera and enter your envelope password."
+            : "Scan with your phone camera and tap Reveal my match. Anyone with this code can open your envelope."}{" "}
+          Save the link or a photo of this code for later.
         </p>
         {local && (
           <p className="helper">
@@ -64,12 +66,14 @@ export function ScanCard({
 }
 export function PhoneEnvelope({ fragment }: { fragment: string }) {
   const owner = useMemo(() => envelopeOwner(fragment), [fragment]);
+  const requiresPassword = needsEnvelopePassword(fragment);
   const [recipient, setRecipient] = useState<Match | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
   const input = useRef<HTMLInputElement>(null),
-    hideButton = useRef<HTMLButtonElement>(null);
+    hideButton = useRef<HTMLButtonElement>(null),
+    revealButton = useRef<HTMLButtonElement>(null);
   const operation = useRef(0),
     working = useRef(false);
   function lock() {
@@ -111,11 +115,11 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
   }, [recipient]);
   async function reveal(e: FormEvent) {
     e.preventDefault();
-    if (working.current || !input.current) return;
+    if (working.current) return;
     working.current = true;
     const token = ++operation.current;
-    const pending = openEnvelope(fragment, input.current.value);
-    input.current.value = "";
+    const pending = openEnvelope(fragment, input.current?.value);
+    if (input.current) input.current.value = "";
     setBusy(true);
     setError("");
     setMessage("");
@@ -130,7 +134,9 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
     } catch {
       if (operation.current === token)
         setError(
-          "Couldn’t unlock this envelope. Check the complete link and your envelope password.",
+          requiresPassword
+            ? "Couldn’t unlock this envelope. Check the complete link and your envelope password."
+            : "Couldn’t open this envelope. Check that you have the complete link.",
         );
     } finally {
       if (operation.current === token) {
@@ -147,7 +153,9 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
         await navigator.share({ title: "My Santa Shuffle envelope", url });
       else {
         await navigator.clipboard.writeText(url);
-        setMessage("Envelope link copied. Keep your password separate.");
+        setMessage(requiresPassword
+          ? "Envelope link copied. Keep your password separate."
+          : "Envelope link copied. Anyone with it can reveal your match.");
       }
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError"))
@@ -208,7 +216,7 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
                 ref={hideButton}
                 onClick={() => {
                   lock();
-                  requestAnimationFrame(() => input.current?.focus());
+                  requestAnimationFrame(() => (input.current ?? revealButton.current)?.focus());
                 }}
               >
                 Hide my match <Icon name="lock" />
@@ -226,25 +234,29 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
                   "Your Christmas envelope"
                 )}
               </h1>
-              <p>Enter your envelope password to see who you’re buying for.</p>
+              <p>{requiresPassword
+                ? "Enter your envelope password to see who you’re buying for."
+                : "Ready for a peek? Open your envelope to see who you’re buying for."}</p>
               <form onSubmit={reveal} autoComplete="off">
-                <label className="field">
-                  Envelope password
-                  <input
-                    id="unlock"
-                    type="password"
-                    autoComplete="off"
-                    required
-                    ref={input}
-                    disabled={busy}
-                  />
-                </label>
+                {requiresPassword && (
+                  <label className="field">
+                    Envelope password
+                    <input
+                      id="unlock"
+                      type="password"
+                      autoComplete="off"
+                      required
+                      ref={input}
+                      disabled={busy}
+                    />
+                  </label>
+                )}
                 {error && (
                   <p role="alert" className="error">
                     {error}
                   </p>
                 )}
-                <button className="primary" disabled={busy}>
+                <button className="primary" disabled={busy} ref={revealButton}>
                   {busy ? "Opening your envelope…" : "Reveal my match"}
                   <Icon name="mail" />
                 </button>
@@ -259,7 +271,10 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
           {message && <p role="status">{message}</p>}
           <p className="save-note">
             Bookmark this page to open your envelope again, even after the
-            laptop session ends. Keep your envelope password somewhere private.
+            laptop session ends.{" "}
+            {requiresPassword
+              ? "Keep your envelope password somewhere private."
+              : "Keep this link private. Anyone with it can reveal your match."}
           </p>
         </section>
       </main>

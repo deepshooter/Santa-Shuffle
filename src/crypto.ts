@@ -1,6 +1,7 @@
 const legacyPrefix = "#envelope=v1.";
 export const envelopePrefix = "#envelope=v2.";
 const hintedPrefix = "#envelope=v3.";
+const linkPrefix = "#envelope=v4.";
 export const maxHintLength = 100;
 export type Match = { name: string; hint: string };
 const curve = { name: "ECDH", namedCurve: "P-256" };
@@ -107,12 +108,20 @@ export async function prepareKey(
   );
   return { publicKey: pair.publicKey, context, salt, iv, wrapped };
 }
-export async function seal(
-  key: BoundKey,
-  recipientName: string,
-  ownerName: string,
-  hint = "",
-) {
+async function sealingKeys(key: BoundKey | null, owner: Bytes, hinted: boolean) {
+  if (key === null) {
+    // The complete link is the credential for this one envelope.
+    const header = random(32);
+    const content = await crypto.subtle.importKey("raw", header, "AES-GCM", false, [
+      "encrypt",
+    ]);
+    return {
+      prefix: linkPrefix,
+      header,
+      content,
+      binding: joinBytes(encoder.encode(linkPrefix), owner),
+    };
+  }
   const ephemeral = await crypto.subtle.generateKey(curve, false, [
     "deriveBits",
   ]);
@@ -125,13 +134,35 @@ export async function seal(
   const point = new Uint8Array(
     await crypto.subtle.exportKey("raw", ephemeral.publicKey),
   );
+  return {
+    prefix: hinted ? hintedPrefix : envelopePrefix,
+    header: joinBytes(
+      key.context,
+      key.salt,
+      key.iv,
+      Uint8Array.of(key.wrapped.length >> 8, key.wrapped.length & 255),
+      key.wrapped,
+      point,
+    ),
+    content,
+    binding: matchBinding(key.context, owner, hinted),
+  };
+}
+export async function seal(
+  key: BoundKey | null,
+  recipientName: string,
+  ownerName: string,
+  hint = "",
+) {
   const nonce = random(12);
   const owner = encoder.encode(ownerName);
+  const { prefix, header, content, binding } = await sealingKeys(
+    key, owner, Boolean(hint),
+  );
   const name = encoder.encode(recipientName);
-  const plain = hint
+  const plain = prefix !== envelopePrefix
     ? joinBytes(Uint8Array.of(name.length), name, encoder.encode(hint))
     : name;
-  const binding = matchBinding(key.context, owner, Boolean(hint));
   try {
     const ciphertext = new Uint8Array(
       await crypto.subtle.encrypt(gcm(nonce, binding), content, plain),
@@ -139,23 +170,19 @@ export async function seal(
     const packed = joinBytes(
       Uint8Array.of(owner.length),
       owner,
-      key.context,
-      key.salt,
-      key.iv,
-      new Uint8Array([key.wrapped.length >> 8, key.wrapped.length & 255]),
-      key.wrapped,
-      point,
+      header,
       nonce,
       ciphertext,
     );
     return (
-      (hint ? hintedPrefix : envelopePrefix) +
+      prefix +
       btoa(String.fromCharCode(...packed))
         .replaceAll("+", "-")
         .replaceAll("/", "_")
         .replace(/=+$/, "")
     );
   } finally {
+    header.fill(0);
     plain.fill(0);
     name.fill(0);
   }
@@ -167,7 +194,7 @@ function matchBinding(context: Bytes, owner: Bytes, hinted: boolean) {
 }
 function readEnvelope(fragment: string) {
   // Bound decoding, lengths, and KDF work before using any untrusted link.
-  const prefix = [legacyPrefix, envelopePrefix, hintedPrefix].find((p) =>
+  const prefix = [legacyPrefix, envelopePrefix, hintedPrefix, linkPrefix].find((p) =>
     fragment.startsWith(p),
   );
   if (!prefix || fragment.length > 1800) throw Error("Invalid envelope");
@@ -178,7 +205,7 @@ function readEnvelope(fragment: string) {
     (c) => c.charCodeAt(0),
   );
   if (prefix === legacyPrefix)
-    return { bytes, owner: new Uint8Array(0), name: null, hinted: false };
+    return { bytes, owner: new Uint8Array(0), name: null, prefix };
   const length = bytes[0];
   if (!length || length > 240 || bytes.length <= length + 1)
     throw Error("Invalid envelope");
@@ -189,7 +216,7 @@ function readEnvelope(fragment: string) {
     bytes: bytes.subarray(1 + length),
     owner,
     name,
-    hinted: prefix === hintedPrefix,
+    prefix,
   };
 }
 
@@ -201,11 +228,16 @@ export function envelopeOwner(fragment: string) {
   }
 }
 
-export async function openEnvelope(
-  fragment: string,
+export function needsEnvelopePassword(fragment: string) {
+  return !fragment.startsWith(linkPrefix);
+}
+
+async function decryptPasswordEnvelope(
+  bytes: Bytes,
+  owner: Bytes,
+  hinted: boolean,
   password: string,
-): Promise<Match> {
-  const { bytes, owner, hinted } = readEnvelope(fragment);
+) {
   const size = (bytes[60] << 8) | bytes[61];
   const pointStart = 62 + size,
     nonceStart = pointStart + 65,
@@ -237,21 +269,43 @@ export async function openEnvelope(
     [],
   );
   const content = await contentKey(privateKey, peer, salt, "decrypt");
-  const plain = new Uint8Array(
-    await crypto.subtle.decrypt(
-      gcm(
-        bytes.subarray(nonceStart, cipherStart),
-        matchBinding(context, owner, hinted),
-      ),
-      content,
-      bytes.subarray(cipherStart),
+  return crypto.subtle.decrypt(
+    gcm(
+      bytes.subarray(nonceStart, cipherStart),
+      matchBinding(context, owner, hinted),
     ),
+    content,
+    bytes.subarray(cipherStart),
   );
+}
+
+export async function openEnvelope(fragment: string, password?: string): Promise<Match> {
+  const { bytes, owner, prefix } = readEnvelope(fragment);
+  let decoded: ArrayBuffer;
+  if (prefix === linkPrefix) {
+    // 32-byte key, 12-byte IV, encrypted length-prefixed name and hint, 16-byte tag.
+    if (bytes.length < 62 || bytes.length > 61 + 240 + 4 * maxHintLength)
+      throw Error("Invalid envelope");
+    const key = await crypto.subtle.importKey(
+      "raw", bytes.subarray(0, 32), "AES-GCM", false, ["decrypt"],
+    );
+    decoded = await crypto.subtle.decrypt(
+      gcm(bytes.subarray(32, 44), joinBytes(encoder.encode(linkPrefix), owner)),
+      key,
+      bytes.subarray(44),
+    );
+  } else {
+    if (password === undefined) throw Error("Envelope password required");
+    decoded = await decryptPasswordEnvelope(bytes, owner, prefix === hintedPrefix, password);
+  }
+  const plain = new Uint8Array(decoded);
   try {
-    const nameEnd = hinted ? 1 + plain[0] : plain.length;
-    const name = decoder.decode(plain.subarray(hinted ? 1 : 0, nameEnd));
-    const hint = hinted ? decoder.decode(plain.subarray(nameEnd)) : "";
-    if (hinted && (!hint || [...hint].length > maxHintLength))
+    const framed = prefix === linkPrefix || prefix === hintedPrefix;
+    const nameEnd = framed ? 1 + plain[0] : plain.length;
+    if (nameEnd > plain.length) throw Error("Invalid envelope");
+    const name = decoder.decode(plain.subarray(framed ? 1 : 0, nameEnd));
+    const hint = decoder.decode(plain.subarray(nameEnd));
+    if ((prefix === hintedPrefix && !hint) || [...hint].length > maxHintLength)
       throw Error("Invalid envelope");
     if (!name || [...name].length > 60) throw Error("Invalid envelope");
     return { name, hint };

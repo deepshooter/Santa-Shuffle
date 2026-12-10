@@ -27,7 +27,7 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
   return (
     <section className="roster" aria-labelledby="roster-heading">
       <div className="roster-head">
-        <h2 id="roster-heading">Participant list</h2>
+        <h2 id="roster-heading" tabIndex={-1}>Participant list</h2>
         <span className="count">{people.length} joined</span>
       </div>
       {people.length > 0 && (
@@ -44,6 +44,7 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
                   <button
                     type="button"
                     className="bauble-name"
+                    id={`ornament-${p.id}`}
                     aria-label={"Swing ornament for " + p.name}
                     onClick={(event) =>
                       nudge(
@@ -60,7 +61,10 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
                     className="bauble-delete"
                     disabled={busy}
                     aria-label={"Delete " + p.name}
-                    onClick={() => requestRemove(p.id)}
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      requestRemove(p.id);
+                    }}
                   >
                     <Icon name="trash" size={16} />
                   </button>

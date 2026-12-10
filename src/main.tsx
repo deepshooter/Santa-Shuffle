@@ -13,7 +13,7 @@ import winter from "./winter.svg?inline";
 import gifts from "./gifts.svg?inline";
 import "./style.css";
 
-type DialogKind = "guide" | "draw" | "remove" | "end" | null;
+type DialogKind = "settings" | "guide" | "draw" | "remove" | "end" | null;
 function Modal({
   title,
   children,
@@ -212,8 +212,8 @@ function App() {
     setNotice("");
     const pending = game.join(
       getField("name"),
-      getField("password"),
-      getField("confirm"),
+      game.requiresPasswords ? getField("password") : "",
+      game.requiresPasswords ? getField("confirm") : "",
       getField("gift-hint"),
     );
     clearPasswords();
@@ -240,6 +240,18 @@ function App() {
     } finally {
       if (gen === epoch.current) redraw();
     }
+  }
+  function removeParticipant(id: string) {
+    const index = roster.findIndex((person) => person.id === id);
+    const neighbor = roster[index + 1] ?? roster[index - 1];
+    flushSync(() => {
+      game.remove(id);
+      setNotice("Entry removed.");
+      setRemoveId("");
+      dialog(null);
+    });
+    const focusId = neighbor ? `ornament-${neighbor.id}` : "roster-heading";
+    document.getElementById(focusId)?.focus({ preventScroll: true });
   }
   async function draw() {
     if (game.phase !== "setup") return;
@@ -271,9 +283,21 @@ function App() {
             </span>
             Santa Shuffle<span className="branddot">✦</span>
           </div>
-          <button className="guide" onClick={() => dialog("guide")}>
-            <Icon name="book" size={17} /> How to play
-          </button>
+          <div className="header-actions">
+            <button className="guide" onClick={() => dialog("guide")}>
+              <Icon name="book" size={17} /> How to play
+            </button>
+            <button
+              className="guide settings-button"
+              aria-label="Settings"
+              title="Session settings"
+              aria-haspopup="dialog"
+              onClick={() => dialog("settings")}
+            >
+              <Icon name="settings" size={19} />
+              <span>Settings</span>
+            </button>
+          </div>
         </div>
       </header>
       <main>
@@ -323,9 +347,6 @@ function App() {
                 <span className="postage" aria-hidden="true">
                   <Icon name="tree" size={28} />
                 </span>
-                <div className="eyebrow">
-                  <Icon name="mail" size={16} /> ROUND ONE
-                </div>
                 <h2>Join the draw</h2>
                 <form onSubmit={join} autoComplete="off">
                   <label className="field" htmlFor="name">
@@ -344,35 +365,39 @@ function App() {
                       id="gift-hint"
                       autoComplete="off"
                       disabled={phase === "joining"}
-                      placeholder="Something you’d enjoy, like tea or a puzzle"
+                      placeholder="A chessboard or a mystery novel"
                       aria-describedby="gift-hint-help"
                     />
                     <small id="gift-hint-help">
                       Up to 100 characters for the person buying your gift.
                     </small>
                   </label>
-                  <Password
-                    key={"p" + fields}
-                    label="Envelope password"
-                    id="password"
-                    hint="helper"
-                    show
-                    disabled={phase === "joining"}
-                  />
-                  <Password
-                    key={"c" + fields}
-                    label="Confirm envelope password"
-                    id="confirm"
-                    disabled={phase === "joining"}
-                  />
-                  <p className="helper" id="helper">
-                    <Icon name="lock" size={15} />
-                    <span>
-                      Use 5–128 characters. Choose a memorable phrase just for
-                      this game. You’ll need it to open your envelope on your
-                      phone. There’s no password recovery.
-                    </span>
-                  </p>
+                  {game.requiresPasswords && (
+                    <>
+                      <Password
+                        key={"p" + fields}
+                        label="Envelope password"
+                        id="password"
+                        hint="helper"
+                        show
+                        disabled={phase === "joining"}
+                      />
+                      <Password
+                        key={"c" + fields}
+                        label="Confirm envelope password"
+                        id="confirm"
+                        disabled={phase === "joining"}
+                      />
+                      <p className="helper" id="helper">
+                        <Icon name="lock" size={15} />
+                        <span>
+                          Use 5–128 characters. Choose a memorable phrase just for
+                          this game. You’ll need it to open your envelope on your
+                          phone. There’s no password recovery.
+                        </span>
+                      </p>
+                    </>
+                  )}
                   {error && (
                     <p role="alert" className="error">
                       {error}
@@ -472,9 +497,11 @@ function App() {
           <details>
             <summary>How privacy works</summary>
             <p>
-              Anyone opening your link can see your name. Your gift recipient
-              and their optional hint stay encrypted until you enter your
-              envelope password. The laptop clears its session when you leave.
+              Anyone opening your link can see your name.{" "}
+              {game.requiresPasswords
+                ? "Your envelope password unlocks your recipient and their optional gift hint."
+                : "Anyone with your link can reveal your recipient and their optional gift hint."}{" "}
+              The laptop clears its session when you leave.
               Saved links stay usable, and the site receives no participant
               details.
             </p>
@@ -490,6 +517,7 @@ function App() {
         <Modal
           title={
             {
+              settings: "Session settings",
               guide: "How to play",
               draw: "Draw names?",
               end: "End this session?",
@@ -498,13 +526,45 @@ function App() {
           }
           close={() => dialog(null)}
         >
-          {modal === "guide" ? (
+          {modal === "settings" ? (
+            <>
+              <div className="session-passwords">
+                <label>
+                  Require envelope passwords
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-describedby="session-password-help"
+                    checked={game.requiresPasswords}
+                    disabled={!game.canChangePasswords}
+                    onChange={(event) => {
+                      game.setRequirePasswords(event.currentTarget.checked);
+                      setError("");
+                      redraw();
+                    }}
+                  />
+                </label>
+                <p id="session-password-help">
+                  {game.requiresPasswords
+                    ? "Each person sets their own password."
+                    : "Anyone with an envelope link can reveal its match."}{" "}
+                  {game.canChangePasswords
+                    ? "This setting locks when the first person joins."
+                    : "This setting is locked for this session."}
+                </p>
+              </div>
+              <button className="primary" onClick={() => dialog(null)}>
+                Done
+              </button>
+            </>
+          ) : modal === "guide" ? (
             <>
               <ol>
                 <li>
                   <strong>Join privately.</strong> Each of the 3–50 players adds
-                  their name and an envelope password. Add a gift hint if you
-                  like.
+                  their name and an optional gift hint. To require a personal
+                  envelope password for everyone, open Settings before the first
+                  person joins.
                 </li>
                 <li>
                   <strong>Draw once.</strong> Check the participant list, then
@@ -512,8 +572,8 @@ function App() {
                 </li>
                 <li>
                   <strong>Take turns.</strong> Choose your name and scan your QR
-                  code. Save the link on your phone and use your envelope
-                  password to reveal your match privately.
+                  code. Save the link on your phone and tap Reveal my match.
+                  Enter your password if the session requires one.
                 </li>
               </ol>
               <button className="primary" onClick={() => dialog(null)}>
@@ -536,15 +596,7 @@ function App() {
                 </button>
                 <button
                   className="primary"
-                  onClick={() => {
-                    game.remove(toRemove.id);
-                    setNotice("Entry removed.");
-                    setRemoveId("");
-                    dialog(null);
-                    requestAnimationFrame(() =>
-                      document.getElementById("name")?.focus(),
-                    );
-                  }}
+                  onClick={() => removeParticipant(toRemove.id)}
                 >
                   Delete participant
                 </button>
@@ -554,7 +606,7 @@ function App() {
             <>
               <p>
                 {modal === "end"
-                  ? "This clears the roster and codes from the laptop. Saved codes and links will still open with the envelope password. Make sure everyone has theirs."
+                  ? "This clears the roster and codes from the laptop. Saved codes and links will still work. Make sure everyone has theirs."
                   : roster.length +
                     " participants have joined. Drawing locks the roster and prepares one private envelope for each person."}
               </p>

@@ -5,7 +5,7 @@ type Person = { id: string; name: string; collected: boolean };
 type Entry = Person & {
   nameKey: string;
   hint: string;
-  key: encryption.BoundKey;
+  key: encryption.BoundKey | null;
 };
 type Phase = "setup" | "joining" | "drawing" | "ready";
 
@@ -24,6 +24,8 @@ export function cleanName(raw: string) {
 }
 export class Session {
   #phase: Phase = "setup";
+  #requiresPasswords = false;
+  #hasJoined = false;
   #records: Entry[] = [];
   #sealed = new Map<string, string>();
   #id = crypto.randomUUID();
@@ -36,6 +38,15 @@ export class Session {
   }
   get phase() {
     return this.#phase;
+  }
+  get requiresPasswords() {
+    return this.#requiresPasswords;
+  }
+  get canChangePasswords() {
+    return !this.#hasJoined && this.#phase === "setup";
+  }
+  setRequirePasswords(enabled: boolean) {
+    if (this.canChangePasswords) this.#requiresPasswords = enabled;
   }
   roster(): Person[] {
     return this.#records.map(({ id, name, collected }) => ({
@@ -54,8 +65,8 @@ export class Session {
   }
   async join(
     raw: string,
-    password: string,
-    confirmation: string,
+    password = "",
+    confirmation = "",
     giftHint = "",
   ) {
     if (this.#phase !== "setup" || this.#records.length >= 50)
@@ -66,17 +77,22 @@ export class Session {
       throw Error(
         `Keep your gift hint to ${encryption.maxHintLength} characters.`,
       );
-    if ([...password].length < 5 || [...password].length > 128)
-      throw Error("Choose an envelope password between 5 and 128 characters.");
-    if (password !== confirmation)
-      throw Error("Your passwords don’t match. Please enter them again.");
+    if (this.#requiresPasswords) {
+      if ([...password].length < 5 || [...password].length > 128)
+        throw Error("Choose an envelope password between 5 and 128 characters.");
+      if (password !== confirmation)
+        throw Error("Your passwords don’t match. Please enter them again.");
+    }
     const generation = this.#generation;
     const id = crypto.randomUUID();
     this.#phase = "joining";
     try {
-      const key = await this.#crypto.prepareKey(password, this.#id, id);
+      const key = this.#requiresPasswords
+        ? await this.#crypto.prepareKey(password, this.#id, id)
+        : null;
       if (generation !== this.#generation) return;
       this.#records.push({ ...name, id, key, hint, collected: false });
+      this.#hasJoined = true;
       return name.name;
     } finally {
       if (generation === this.#generation) this.#phase = "setup";
@@ -130,6 +146,8 @@ export class Session {
   }
   reset() {
     this.#generation++;
+    this.#requiresPasswords = false;
+    this.#hasJoined = false;
     this.#records = [];
     this.#sealed.clear();
     this.#id = crypto.randomUUID();
