@@ -20,7 +20,7 @@ npm run preview
 
 ## Pass the laptop
 
-1. Take turns entering a unique name and private envelope password. Use 5–128 characters and remember the phrase. You can also leave a private gift hint for whoever draws your name. A participant can edit their name before drawing. To change a forgotten password at this stage, remove their entry and have them join again.
+1. Take turns entering a unique name and private envelope password. Use 5–128 characters and remember the phrase. You can also leave a private gift hint for whoever draws your name. To correct a name or replace a forgotten password before drawing, use the trash icon on that person’s ornament and have them join again.
 2. Check the public participant list and confirm **Draw names**. A successful draw locks the roster. Everyone gives and receives exactly once, and nobody draws themselves. In a three-person group, knowing your own match lets you deduce the other two.
 3. Choose your own name. The laptop shows your name beside your QR code. Scan with your phone camera, or keep a clear photo of the whole code. Select **Done & pass the laptop**. You can collect the same code again while the laptop session stays open.
 4. On the phone, check that the envelope is addressed to you and enter your envelope password. **Hide my match**, Escape or leaving the window locks the envelope. Bookmark the complete link, copy it or use the phone’s share sheet to send it to yourself (for example in WhatsApp). Sharing sends the encrypted link. Keep the password separate. A screenshot of the revealed name is a plaintext record.
@@ -48,7 +48,7 @@ With the preview running and Google Chrome installed, run `npm run test:browser`
 
 The core suite exercises 1,250 draws across sizes 3, 4, 5, 10 and 50, reciprocal pairs, rejection sampling, Unicode inputs, wrong passwords, tampered envelopes, independent keys for identical passwords, failure injection, duplicate submissions and reset during pending operations.
 
-The production Chrome test registers three fictional participants with five-character passwords, decodes the actual displayed QR images with an independent decoder, clears the laptop session, and opens the saved links in a separate phone-sized browser profile. It checks all three assignments, password failure, cancellation, hide and reload, requests and browser storage. It also exercises laptop keyboard navigation, roster editing and lifecycle resets. This is a browser simulation, not a physical camera check.
+The production Chrome test registers three fictional participants with five-character passwords, decodes the actual displayed QR images with an independent decoder, clears the laptop session, and opens the saved links in a separate phone-sized browser profile. It checks all three assignments, password failure, cancellation, hide and reload, requests and browser storage. It also exercises laptop keyboard navigation, participant removal and lifecycle resets. This is a browser simulation, not a physical camera check.
 
 ## GitHub Pages preparation
 

@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { DrawShuffle, shuffleDuration } from "./DrawShuffle";
 import { PhoneEnvelope, ScanCard } from "./Envelope";
 import { Session } from "./session";
+import { OrnamentRoster } from "./OrnamentRoster";
 import { Icon } from "./Icon";
 import ornaments from "./ornaments.svg?inline";
 import robin from "./post-robin.svg?inline";
@@ -12,7 +13,7 @@ import winter from "./winter.svg?inline";
 import gifts from "./gifts.svg?inline";
 import "./style.css";
 
-type DialogKind = "guide" | "draw" | "edit" | "end" | null;
+type DialogKind = "guide" | "draw" | "remove" | "end" | null;
 function Modal({
   title,
   children,
@@ -105,17 +106,16 @@ function App() {
   const [shuffling, setShuffling] = useState(false);
   const [turn, setTurn] = useState<string | null>(null);
   const [modal, setModal] = useState<DialogKind>(null),
-    [edit, setEdit] = useState("");
+    [removeId, setRemoveId] = useState("");
   const [error, setError] = useState(""),
-    [notice, setNotice] = useState<ReactNode>(""),
-    [modalError, setModalError] = useState("");
+    [notice, setNotice] = useState<ReactNode>("");
   const [fields, rekey] = useState(0);
   const epoch = useRef(0);
   const roster = game.roster(),
     phase = shuffling ? "drawing" : game.phase,
     setup = ["setup", "joining", "drawing"].includes(phase);
   const selected = roster.find((p) => p.id === turn),
-    edited = roster.find((p) => p.id === edit);
+    toRemove = roster.find((p) => p.id === removeId);
   const clearPasswords = () => {
     document
       .querySelectorAll<HTMLInputElement>("input[data-secret]")
@@ -136,8 +136,7 @@ function App() {
     setShuffling(false);
     hide();
     setModal(null);
-    setEdit("");
-    setModalError("");
+    setRemoveId("");
     setNotice(message);
     redraw();
     document
@@ -202,7 +201,6 @@ function App() {
     else if (!setup && !turn) neutral.current?.focus();
   }, [turn, setup]);
   const dialog = (kind: DialogKind) => {
-    setModalError("");
     setModal(kind);
   };
   async function join(e: FormEvent<HTMLFormElement>) {
@@ -397,50 +395,15 @@ function App() {
                 )}
               </section>
             </div>
-            <section className="roster">
-              <div className="roster-head">
-                <div className="roster-icon">
-                  <Icon name="people" size={23} />
-                </div>
-                <div>
-                  <div className="roster-title">
-                    <h2>Participant list</h2>
-                    <span className="count">{roster.length} joined</span>
-                  </div>
-                  <p>
-                    {roster.length < 3
-                      ? "Gather at least 3 people to draw names."
-                      : "Ready when everyone has joined."}
-                  </p>
-                </div>
-                <button
-                  className="draw"
-                  disabled={roster.length < 3 || phase !== "setup"}
-                  onClick={() => dialog("draw")}
-                >
-                  <Icon name="gift" size={17} /> Draw names
-                </button>
-              </div>
-              {roster.length > 0 && (
-                <div className="chips">
-                  {roster.map((p, i) => (
-                    <button
-                      key={p.id}
-                      disabled={phase !== "setup"}
-                      aria-label={"Edit " + p.name}
-                      onClick={() => {
-                        setEdit(p.id);
-                        dialog("edit");
-                      }}
-                    >
-                      <i className={"badge b" + (i % 5)}>{initials(p.name)}</i>
-                      <bdi className="participant-name">{p.name}</bdi>
-                      <Icon name="pen" size={13} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
+            <OrnamentRoster
+              people={roster}
+              busy={phase !== "setup"}
+              draw={() => dialog("draw")}
+              requestRemove={(id) => {
+                setRemoveId(id);
+                dialog("remove");
+              }}
+            />
           </>
         ) : (
           <section
@@ -530,7 +493,7 @@ function App() {
               guide: "How to play",
               draw: "Draw names?",
               end: "End this session?",
-              edit: "Edit participant",
+              remove: "Delete participant?",
             }[modal]
           }
           close={() => dialog(null)}
@@ -557,52 +520,36 @@ function App() {
                 Got it
               </button>
             </>
-          ) : modal === "edit" && edited ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                try {
-                  game.rename(edit, getField("rename"));
-                  dialog(null);
-                  redraw();
-                } catch (e) {
-                  setModalError((e as Error).message);
-                }
-              }}
-            >
-              <label className="field">
-                Display name
-                <input id="rename" required defaultValue={edited.name} />
-              </label>
-              {modalError && <p role="alert">{modalError}</p>}
+          ) : modal === "remove" && toRemove ? (
+            <>
               <p>
-                Forgotten password? Remove this entry and join again before
-                drawing.
+                Remove <bdi className="participant-name">{toRemove.name}</bdi>{" "}
+                from this draw? They can join again before names are drawn.
               </p>
-              <button className="primary">Save name</button>
               <div className="actions">
                 <button
-                  type="button"
-                  className="quiet danger"
-                  onClick={() => {
-                    game.remove(edit);
-                    dialog(null);
-                    setNotice("Entry removed.");
-                    redraw();
-                    document.getElementById("name")?.focus();
-                  }}
-                >
-                  Remove entry
-                </button>
-                <button
-                  type="button"
                   className="quiet"
+                  autoFocus
                   onClick={() => dialog(null)}
                 >
                   Cancel
                 </button>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    game.remove(toRemove.id);
+                    setNotice("Entry removed.");
+                    setRemoveId("");
+                    dialog(null);
+                    requestAnimationFrame(() =>
+                      document.getElementById("name")?.focus(),
+                    );
+                  }}
+                >
+                  Delete participant
+                </button>
               </div>
-            </form>
+            </>
           ) : (
             <>
               <p>

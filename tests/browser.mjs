@@ -72,7 +72,7 @@ try {
       .getByLabel("Confirm envelope password", { exact: true })
       .fill(passwords[i]);
     await page.locator("#confirm").press("Enter");
-    await button("Edit " + name).waitFor();
+    await button("Delete " + name).waitFor();
     assert.equal(await page.locator("#password").inputValue(), "");
     assert.equal(await page.locator("#gift-hint").inputValue(), "");
   }
@@ -82,10 +82,18 @@ try {
     assert.equal(await button("Draw names").isEnabled(), i + 1 >= 3);
   }
   const registrationMs = Math.round((performance.now() - start) / names.length);
-  await button("Edit Holly").click();
-  await page.locator("#rename").fill("Holly Pine");
-  await button("Save name").click();
-  names[0] = "Holly Pine";
+  const ornament = page.locator(".ornament-slot").first();
+  await ornament.locator(".bauble-name").hover();
+  await ornament.locator(".bauble-name").press("Enter");
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  assert.equal(await page.locator(".count").textContent(), "3 joined");
+  await button("Delete " + names[2]).click();
+  await button("Cancel").click();
+  assert.equal(await page.locator(".ornament-slot").count(), 3);
+  await button("Delete " + names[2]).click();
+  await button("Delete participant").click();
+  assert.ok(await button("Draw names").isDisabled());
+  await join(names[2], 2);
   await button("Draw names").click();
   await page
     .getByRole("dialog")
@@ -255,7 +263,9 @@ try {
     await phone.locator("#unlock").fill(passwords[i]);
     await phone.locator("#unlock").press("Enter");
     await phone.locator(".recipient").waitFor();
-    await phone.getByText(names[i] + ", you’re buying a gift for…", { exact: true }).waitFor();
+    await phone
+      .getByText(names[i] + ", you’re buying a gift for…", { exact: true })
+      .waitFor();
     const name = await phone.locator(".recipient").textContent();
     const giftHint = hints[names.indexOf(name)];
     const note = phone.locator(".gift-note p");
