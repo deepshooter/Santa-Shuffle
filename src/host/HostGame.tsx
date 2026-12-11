@@ -7,6 +7,7 @@ import { maxParticipants, RegistrationError, Session } from "../game/session";
 import { AppHeader } from "../shared/AppHeader";
 import { Icon } from "../shared/Icon";
 import { usePagePrivacy } from "../shared/usePagePrivacy";
+import { soundEffects } from "../sound/effects";
 import { DrawShuffle, shuffleDuration } from "./shuffle/DrawShuffle";
 import { Handoff } from "./Handoff";
 import { HostDialog, type DialogState } from "./HostDialog";
@@ -17,10 +18,11 @@ export function HostGame() {
   const [game] = useState(() => new Session());
   const session = useSyncExternalStore(game.subscribe, game.getSnapshot);
   const { roster, requiresPasswords, canChangePasswords } = session;
+  const collectedCount = roster.filter((person) => person.collected).length;
   const [shuffling, setShuffling] = useState(false);
   const [turn, setTurn] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<RegistrationError | null>(null);
   const [notice, setNotice] = useState<ReactNode>("");
   const [passwordRevision, setPasswordRevision] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -29,8 +31,9 @@ export function HostGame() {
   const activeStep = registering ? 0 : phase === "drawing" ? 1 : 2;
 
   function hide() {
+    soundEffects.stop();
     setTurn(null);
-    setError("");
+    setError(null);
   }
 
   function reset(message = "") {
@@ -46,13 +49,19 @@ export function HostGame() {
   usePagePrivacy({
     onHide: () => {
       if (game.phase === "ready") hide();
-      else setPasswordRevision((version) => version + 1);
+      else {
+        soundEffects.stop();
+        setPasswordRevision((version) => version + 1);
+      }
     },
     onEscape: () => {
       if (game.phase === "ready") hide();
     },
     onLeave: () => reset(),
-    onDispose: () => game.reset(),
+    onDispose: () => {
+      soundEffects.stop();
+      game.reset();
+    },
   });
   useEffect(() => {
     if (!shuffling) return;
@@ -63,7 +72,10 @@ export function HostGame() {
       motion.matches ? 500 : shuffleDuration,
     );
     const preferenceChanged = () => {
-      if (motion.matches) finish();
+      if (motion.matches) {
+        soundEffects.stop();
+        finish();
+      }
     };
     motion.addEventListener("change", preferenceChanged);
     return () => {
@@ -77,8 +89,9 @@ export function HostGame() {
     if (game.phase !== "setup") return;
     const generation = game.generation;
     const form = event.currentTarget;
+    const playJoined = soundEffects.prepare("joined");
     const values = new FormData(form);
-    setError("");
+    setError(null);
     setNotice("");
     const pending = game.join(
       String(values.get("participantName") ?? ""),
@@ -86,10 +99,12 @@ export function HostGame() {
       String(values.get("confirm") ?? ""),
       String(values.get("giftHint") ?? ""),
     );
-    setPasswordRevision((version) => version + 1);
+    // A validated protected entry has started preparing its key. Clear those fields now.
+    if (game.getSnapshot().phase === "joining") setPasswordRevision((version) => version + 1);
     try {
       const name = await pending;
       if (generation !== game.generation || !name) return;
+      playJoined();
       form.reset();
       setNotice(
         <>
@@ -104,11 +119,8 @@ export function HostGame() {
       });
     } catch (error) {
       if (generation === game.generation) {
-        setError(
-          error instanceof RegistrationError
-            ? error.message
-            : "Couldn’t prepare your entry. Please try again.",
-        );
+        setError(error instanceof RegistrationError
+          ? error : new RegistrationError("Couldn’t prepare your entry. Please try again."));
       }
     }
   }
@@ -118,6 +130,7 @@ export function HostGame() {
     const neighbor = roster[index + 1] ?? roster[index - 1];
     flushSync(() => {
       game.remove(id);
+      setError(null);
       setNotice("Entry removed.");
       setDialog(null);
     });
@@ -129,33 +142,25 @@ export function HostGame() {
     const generation = game.generation;
     setDialog(null);
     setNotice("");
-    setError("");
+    setError(null);
     setShuffling(true);
+    soundEffects.play(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "paper" : "shuffle");
     try {
       await game.draw();
     } catch {
       if (generation === game.generation) {
+        soundEffects.stop();
         setShuffling(false);
-        setError("Couldn’t prepare all the envelopes. Please draw again.");
+        setError(new RegistrationError("Couldn’t prepare all the envelopes. Please draw again."));
       }
     }
   }
 
   return (
     <>
-      <AppHeader>
+      <AppHeader openSettings={() => setDialog({ kind: "settings" })}>
         <button className="guide" onClick={() => setDialog({ kind: "guide" })}>
           <Icon name="book" size={17} /> How to play
-        </button>
-        <button
-          className="guide settings-button"
-          aria-label="Settings"
-          title="Session settings"
-          aria-haspopup="dialog"
-          onClick={() => setDialog({ kind: "settings" })}
-        >
-          <Icon name="settings" size={19} />
-          <span>Settings</span>
         </button>
       </AppHeader>
       <main>
@@ -179,6 +184,7 @@ export function HostGame() {
               full={roster.length >= maxParticipants}
               passwordRevision={passwordRevision}
               error={error}
+              clearError={() => setError(null)}
               notice={notice}
               formRef={formRef}
               onSubmit={join}
@@ -197,12 +203,18 @@ export function HostGame() {
         ) : (
           <Handoff
             roster={roster}
+            collectedCount={collectedCount}
             selected={roster.find((person) => person.id === turn)}
             envelope={(id) => game.envelope(id)}
-            choose={setTurn}
+            choose={id => {
+              setTurn(id);
+              soundEffects.play("paper");
+            }}
+            back={hide}
             collected={(id) => {
               game.markCollected(id);
               hide();
+              soundEffects.play("collected");
             }}
             end={() => setDialog({ kind: "end" })}
           />
@@ -238,9 +250,10 @@ export function HostGame() {
           requiresPasswords={requiresPasswords}
           canChangePasswords={canChangePasswords}
           count={roster.length}
+          collectedCount={collectedCount}
           changePasswords={(enabled) => {
             game.setRequirePasswords(enabled);
-            setError("");
+            setError(null);
           }}
           draw={draw}
           remove={removeParticipant}

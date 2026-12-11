@@ -49,17 +49,23 @@
   --choreography: var(--shuffle-duration) both;
 }
 .shuffle-mail {
-  animation: shuffle-letters var(--choreography);
-  animation-timing-function: cubic-bezier(0.43, 0.07, 0.22, 0.99);
+  --letter-timing: calc(var(--shuffle-duration) * .79) var(--letter-delay) both;
+  offset-path: var(--flight-path);
+  offset-anchor: 0 0;
+  offset-rotate: 0deg;
+  animation: fly-letter var(--letter-timing), bank-letter var(--letter-timing);
 }
 .shuffle-address {
-  animation: turn-address var(--choreography);
+  animation: turn-address var(--letter-timing) step-end;
 }
 .shuffle-back {
-  animation: turn-seal var(--choreography);
+  animation: turn-seal var(--letter-timing) step-end;
 }
-.shuffle-sparks {
+.shuffle-sparks use {
   animation: seal-sparks var(--choreography);
+}
+.parcel-light {
+  animation: light-parcel var(--choreography);
 }
 .parcel-mouth,
 .shuffle-parcel {
@@ -84,63 +90,56 @@
   filter: drop-shadow(0 0 2px #f7d394);
   animation-name: trace-tip;
 }
-@keyframes shuffle-letters {
+@keyframes fly-letter {
+  0%, 29% {
+    offset-distance: 0%;
+    animation-timing-function: cubic-bezier(.43, .015, .52, .98);
+  }
+  100% { offset-distance: 100%; }
+}
+@keyframes bank-letter {
   0% {
-    transform: translate(var(--home-x), calc(var(--home-y) + 9px)) rotate(0)
-      scale(var(--size));
+    transform: translateY(10px) rotate(calc(-1 * var(--tilt))) scale(calc(var(--size) * .94));
     opacity: 0;
   }
-  7%,
+  10%,
   28% {
-    transform: translate(var(--home-x), var(--home-y)) rotate(var(--tilt))
-      scale(var(--size));
+    transform: rotate(var(--tilt)) scale(var(--size));
     opacity: 1;
   }
-  35% {
-    transform: translate(var(--home-x), calc(var(--home-y) - 7px))
-      rotate(var(--swing)) scale(calc(var(--size) * 0.12), var(--size));
+  38% {
+    transform: rotate(var(--bank)) scale(calc(var(--size) * .045), var(--size));
   }
-  47% {
-    transform: translate(var(--arc-x), var(--arc-y)) rotate(var(--swing))
-      scale(min(0.82, var(--size)));
+  46% {
+    transform: rotate(var(--bank)) scale(min(.79, var(--size)));
   }
-  57% {
-    transform: translate(var(--lift-x), var(--lift-y)) rotate(var(--tilt))
-      scale(min(0.68, var(--size)));
-  }
-  68% {
-    transform: translate(var(--cross-x), var(--cross-y))
-      rotate(calc(-1 * var(--swing))) scale(min(0.65, var(--size)));
+  60% {
+    transform: rotate(calc(-1 * var(--bank))) scale(min(.71, var(--size)));
   }
   76% {
-    transform: translate(var(--stack-x), -48px) rotate(var(--tilt)) scale(0.49);
+    transform: rotate(var(--bank)) scale(min(.56, var(--size)));
+  }
+  94% {
+    transform: rotate(calc(-.65 * var(--bank))) scale(min(.34, var(--size)));
     opacity: 1;
   }
-  84%,
   100% {
-    transform: translate(0, 42px) rotate(-4deg) scale(0.28);
+    transform: rotate(0) scale(.17);
     opacity: 0;
   }
 }
 @keyframes turn-address {
-  0%,
-  34% {
-    opacity: 1;
-  }
-  36%,
-  100% {
-    opacity: 0;
-  }
+  0% { opacity: 1; }
+  38%, 100% { opacity: 0; }
 }
 @keyframes turn-seal {
-  0%,
-  34% {
-    opacity: 0;
-  }
-  36%,
-  100% {
-    opacity: 1;
-  }
+  0% { opacity: 0; }
+  38%, 100% { opacity: 1; }
+}
+@keyframes light-parcel {
+  0%, 40% { opacity: 0; transform: scale(.45); }
+  56%, 83% { opacity: 1; transform: scale(1); }
+  91%, 100% { opacity: 0; transform: scale(.8); }
 }
 @keyframes unpack {
   0%,
@@ -156,10 +155,10 @@
 }
 @keyframes close-parcel {
   0%,
-  75% {
+  77% {
     transform: translate(-94px, 16px) rotate(-19deg) scale(0.84);
   }
-  83% {
+  85% {
     transform: translate(-30px, -68px) rotate(-11deg);
   }
   89% {
@@ -233,25 +232,28 @@
 }
 @keyframes seal-sparks {
   0%,
-  86% {
+  87% {
     opacity: 0;
-    transform: scale(0.65);
+    transform: translateY(5px) scale(.25);
   }
-  90% {
+  91% {
     opacity: 1;
+    transform: scale(1);
   }
-  100% {
+  97%, 100% {
     opacity: 0;
-    transform: scale(1.3);
+    transform: translateY(-6px) scale(.45);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .shuffle-mail {
+    offset-path: none;
     transform: translate(var(--home-x), var(--home-y)) scale(var(--size));
   }
   .shuffle-back,
   .shuffle-sparks,
   .shuffle-parcel,
+  .parcel-light,
   .parcel-mouth,
   .shuffle-courier,
   .shuffle-orbit {

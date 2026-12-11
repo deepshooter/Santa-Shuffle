@@ -5,25 +5,30 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { AppHeader } from "../shared/AppHeader";
 import { usePagePrivacy } from "../shared/usePagePrivacy";
 import { envelopeUrl } from "./links";
-import { envelopeOwner, needsEnvelopePassword, openEnvelope, type Match } from "./crypto";
+import { describeEnvelope, openEnvelope, type Match } from "./crypto";
 import { Icon } from "../shared/Icon";
+import { SettingsDialog } from "../shared/SettingsDialog";
+import { soundEffects } from "../sound/effects";
 
 export function PhoneEnvelope({ fragment }: { fragment: string }) {
-  const owner = useMemo(() => envelopeOwner(fragment), [fragment]);
-  const requiresPassword = needsEnvelopePassword(fragment);
+  const envelope = useMemo(() => describeEnvelope(fragment), [fragment]);
+  const owner = envelope?.owner;
+  const requiresPassword = envelope?.requiresPassword;
   const [recipient, setRecipient] = useState<Match | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
-  const input = useRef<HTMLInputElement>(null),
-    hideButton = useRef<HTMLButtonElement>(null),
-    revealButton = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const action = useRef<HTMLButtonElement>(null);
   const operation = useRef(0),
     working = useRef(false);
   function lock() {
+    soundEffects.stop();
     operation.current++;
     working.current = false;
     if (input.current) input.current.value = "";
@@ -34,16 +39,32 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
   }
   usePagePrivacy({
     onHide: lock,
-    onDispose: () => { operation.current++; },
+    onEscape: () => {
+      lock();
+      action.current?.focus({ preventScroll: true });
+    },
+    onDispose: () => {
+      operation.current++;
+      soundEffects.stop();
+    },
   });
   useLayoutEffect(() => {
-    if (recipient) hideButton.current?.focus();
+    if (recipient) action.current?.focus({ preventScroll: true });
   }, [recipient]);
-  async function reveal(e: FormEvent) {
+  useLayoutEffect(() => {
+    if (error && document.hasFocus()) input.current?.focus();
+  }, [error]);
+  async function toggleMatch(e: FormEvent) {
     e.preventDefault();
+    if (recipient) {
+      lock();
+      action.current?.focus({ preventScroll: true });
+      return;
+    }
     if (working.current) return;
     working.current = true;
     const token = ++operation.current;
+    const playReveal = soundEffects.prepare("reveal");
     const pending = openEnvelope(fragment, input.current?.value);
     if (input.current) input.current.value = "";
     setBusy(true);
@@ -55,8 +76,10 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
         operation.current === token &&
         !document.hidden &&
         document.hasFocus()
-      )
+      ) {
         setRecipient(match);
+        playReveal();
+      }
     } catch {
       if (operation.current === token)
         setError(
@@ -72,7 +95,8 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
     }
   }
   async function share() {
-    lock();
+    // The native sheet may snapshot the page as soon as share() is called.
+    flushSync(lock);
     const url = envelopeUrl(fragment);
     try {
       if (navigator.share)
@@ -90,9 +114,26 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
         );
     }
   }
+  if (!envelope) {
+    return (
+      <>
+        <AppHeader />
+        <main>
+          <section className="card center phone-card">
+            <span className="seal" aria-hidden="true"><Icon name="mail" /></span>
+            <h1>This envelope link can’t be read</h1>
+            <p>Scan the original QR code again or open the complete link you saved.</p>
+          </section>
+        </main>
+      </>
+    );
+  }
   return (
     <>
-      <AppHeader />
+      <AppHeader openSettings={() => {
+        lock();
+        setSettingsOpen(true);
+      }} />
       <main>
         <section className="card center phone-card">
           <div className="phone-vignette" aria-hidden="true">
@@ -106,95 +147,82 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
               </span>
             </div>
           </div>
-          {recipient ? (
-            <>
-              <p>
-                {owner ? (
+          <form onSubmit={toggleMatch} autoComplete="off">
+            <div className="envelope-panel" key={recipient ? "open" : "sealed"}
+              tabIndex={0} role="region" aria-label="Envelope details">
+              <div className="envelope-face">
+                {recipient ? (
                   <>
-                    <bdi className="participant-name">{owner}</bdi>, you’re
-                  </>
-                ) : "You’re"}{" "}
-                buying a gift for…
-              </p>
-              <h1 className="recipient participant-name" dir="auto">
-                {recipient.name}
-              </h1>
-              {recipient.hint && (
-                <div className="gift-note">
-                  <h2>
-                    <Icon name="gift" size={16} /> Gift hint
-                  </h2>
-                  <p dir="auto">{recipient.hint}</p>
-                </div>
-              )}
-              <p>Keep it a surprise!</p>
-              <button
-                className="primary"
-                ref={hideButton}
-                onClick={() => {
-                  lock();
-                  requestAnimationFrame(() => (input.current ?? revealButton.current)?.focus());
-                }}
-              >
-                Hide my match <Icon name="lock" />
-              </button>
-            </>
-          ) : (
-            <>
-              <h1>
-                {owner ? (
-                  <>
-                    An envelope for{" "}
-                    <bdi className="participant-name">{owner}</bdi>
+                    <p>
+                      {owner ? (
+                        <><bdi className="participant-name">{owner}</bdi>, you’re</>
+                      ) : "You’re"}{" "}buying a gift for…
+                    </p>
+                    <h1 className="recipient participant-name" dir="auto">{recipient.name}</h1>
+                    {recipient.hint && (
+                      <div className="gift-note">
+                        <h2><Icon name="gift" size={16} /> Gift hint</h2>
+                        <p dir="auto">{recipient.hint}</p>
+                      </div>
+                    )}
+                    <p>Keep it a surprise!</p>
                   </>
                 ) : (
-                  "Your Christmas envelope"
+                  <>
+                    <h1>
+                      {owner ? (
+                        <>An envelope for <bdi className="participant-name">{owner}</bdi></>
+                      ) : "Your Christmas envelope"}
+                    </h1>
+                    {error ? (
+                      <p role="alert" className="error" id="unlock-error">{error}</p>
+                    ) : (
+                      <p>{requiresPassword
+                        ? "Enter your envelope password to see who you’re buying for."
+                        : "Ready for a peek? Open your envelope to see who you’re buying for."}</p>
+                    )}
+                    {requiresPassword && (
+                      <label className="field">
+                        Envelope password
+                        <input
+                          id="unlock"
+                          type="password"
+                          autoComplete="off"
+                          required
+                          aria-invalid={error ? true : undefined}
+                          aria-describedby={error ? "unlock-error" : undefined}
+                          ref={input}
+                          disabled={busy}
+                        />
+                      </label>
+                    )}
+                  </>
                 )}
-              </h1>
-              <p>{requiresPassword
-                ? "Enter your envelope password to see who you’re buying for."
-                : "Ready for a peek? Open your envelope to see who you’re buying for."}</p>
-              <form onSubmit={reveal} autoComplete="off">
-                {requiresPassword && (
-                  <label className="field">
-                    Envelope password
-                    <input
-                      id="unlock"
-                      type="password"
-                      autoComplete="off"
-                      required
-                      ref={input}
-                      disabled={busy}
-                    />
-                  </label>
-                )}
-                {error && (
-                  <p role="alert" className="error">
-                    {error}
-                  </p>
-                )}
-                <button className="primary" disabled={busy} ref={revealButton}>
-                  {busy ? "Opening your envelope…" : "Reveal my match"}
-                  <Icon name="mail" />
-                </button>
-              </form>
-            </>
-          )}
+              </div>
+            </div>
+            <button type="submit" className="primary" disabled={busy} ref={action}>
+              {recipient ? "Hide my match" : busy ? "Opening your envelope…" : "Reveal my match"}
+              <Icon name={recipient ? "lock" : "mail"} />
+            </button>
+          </form>
           <button className="quiet" onClick={share}>
             {typeof navigator.share === "function"
               ? "Share envelope link"
               : "Copy envelope link"}
           </button>
-          {message && <p role="status">{message}</p>}
-          <p className="save-note">
-            Bookmark this page to open your envelope again, even after the
-            laptop session ends.{" "}
-            {requiresPassword
-              ? "Keep your envelope password somewhere private."
-              : "Keep this link private. Anyone with it can reveal your match."}
-          </p>
+          <div className="save-note">
+            <p aria-hidden={message ? true : undefined}>
+              Bookmark this page to open your envelope again, even after the
+              laptop session ends.{" "}
+              {requiresPassword
+                ? "Keep your envelope password somewhere private."
+                : "Keep this link private. Anyone with it can reveal your match."}
+            </p>
+            <p role="status">{message}</p>
+          </div>
         </section>
       </main>
+      {settingsOpen && <SettingsDialog close={() => setSettingsOpen(false)} />}
     </>
   );
 }

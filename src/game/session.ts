@@ -11,12 +11,21 @@ type Entry = Participant & {
 };
 type Phase = "setup" | "joining" | "drawing" | "ready";
 
-export class RegistrationError extends Error {}
+export type RegistrationField = "participantName" | "giftHint" | "password" | "confirm";
+
+export class RegistrationError extends Error {
+  readonly field?: RegistrationField;
+
+  constructor(message: string, field?: RegistrationField) {
+    super(message);
+    this.field = field;
+  }
+}
 
 export function cleanName(raw: string) {
   const name = raw.trim().replace(/\s+/gu, " ");
   if (!name || [...name].length > 60)
-    throw new RegistrationError("Use a name between 1 and 60 characters.");
+    throw new RegistrationError("Use a name between 1 and 60 characters.", "participantName");
   return {
     name,
     nameKey: name
@@ -94,7 +103,7 @@ export class Session {
     if (
       this.#records.some((p) => p.id !== except && p.nameKey === value.nameKey)
     )
-      throw new RegistrationError("That name is on the list. Add an initial or surname.");
+      throw new RegistrationError("That name is on the list. Add an initial or surname.", "participantName");
     return value;
   }
   async join(
@@ -110,12 +119,13 @@ export class Session {
     if ([...hint].length > encryption.maxHintLength)
       throw new RegistrationError(
         `Keep your gift hint to ${encryption.maxHintLength} characters.`,
+        "giftHint",
       );
     if (this.#requiresPasswords) {
       if ([...password].length < 5 || [...password].length > 128)
-        throw new RegistrationError("Choose an envelope password between 5 and 128 characters.");
+        throw new RegistrationError("Choose an envelope password between 5 and 128 characters.", "password");
       if (password !== confirmation)
-        throw new RegistrationError("Your passwords don’t match. Please enter them again.");
+        throw new RegistrationError("Enter the same envelope password in both fields.", "confirm");
     }
     const generation = this.#generation;
     const id = crypto.randomUUID();

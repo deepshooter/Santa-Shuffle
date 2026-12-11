@@ -9,12 +9,14 @@ export function ScanCard({
   owner,
   fragment,
   done,
-  pass,
+  back,
+  heading,
 }: {
   owner: string;
   fragment: string;
   done: () => void;
-  pass: RefObject<HTMLButtonElement | null>;
+  back: () => void;
+  heading: RefObject<HTMLHeadingElement | null>;
 }) {
   const image = useMemo(() => {
     const code = qrcode(0, "M");
@@ -26,10 +28,13 @@ export function ScanCard({
   return (
     <>
       <div className="scan-copy">
+        <button className="scan-back" onClick={back}>
+          <Icon name="arrow" size={16} /> Back to names
+        </button>
         <div className="courier-vignette" aria-hidden="true">
           <img src={robin} alt="" />
         </div>
-        <h1>
+        <h1 ref={heading} tabIndex={-1}>
           <bdi className="participant-name">{owner}</bdi>, this is your QR code.
         </h1>
         <p>
@@ -44,7 +49,7 @@ export function ScanCard({
             the site at a reachable HTTPS address.
           </p>
         )}
-        <button ref={pass} className="primary" onClick={done}>
+        <button className="primary" onClick={done}>
           Done &amp; pass the laptop <Icon name="arrow" />
         </button>
       </div>

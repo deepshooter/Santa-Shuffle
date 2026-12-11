@@ -3,17 +3,37 @@ import jsQR from "jsqr";
 import { chromium } from "playwright-core";
 
 const url = process.env.PREVIEW_URL || "http://127.0.0.1:4173/holiday/";
+const fullMotion = process.env.TEST_DRAW_MOTION === "full";
+const reducedMotion = fullMotion ? "no-preference" : "reduce";
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
   headless: true,
   ignoreDefaultArgs: ["--disable-back-forward-cache"],
 });
+
+// Observe the native playback calls and decoded samples in the test profile only.
+function observeSound() {
+  window.playedSounds = [];
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+    start.apply(this, arguments);
+    const data = this.buffer.getChannelData(0);
+    const rate = this.buffer.sampleRate;
+    let peak = 0;
+    for (let i = Math.ceil(offset * rate); i < Math.floor((offset + duration) * rate); i += 8) {
+      peak = Math.max(peak, Math.abs(data[i]));
+    }
+    const cue = { offset, duration, peak, ended: false };
+    window.playedSounds.push(cue);
+    this.addEventListener("ended", () => { cue.ended = true; });
+  };
+}
 async function runFlow(requiresPasswords) {
   const context = await browser.newContext({
     viewport: { width: 1366, height: 768 },
-    reducedMotion:
-      process.env.TEST_DRAW_MOTION === "full" ? "no-preference" : "reduce",
+    reducedMotion,
   });
+  await context.addInitScript(observeSound);
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const requests = [],
@@ -70,16 +90,22 @@ async function runFlow(requiresPasswords) {
   const settings = button("Settings");
   const settingsDialog = page.getByRole("dialog", { name: "Session settings" });
   const toggle = settingsDialog.getByRole("switch", { name: "Require envelope passwords" });
+  const soundToggle = settingsDialog.getByRole("switch", { name: "Sound effects" });
   assert.equal(await page.getByRole("switch").count(), 0);
   await page.keyboard.press("Tab");
   assert.ok(await settings.evaluate((el) => el === document.activeElement));
   await page.keyboard.press("Enter");
   await settingsDialog.waitFor();
   assert.equal(await toggle.isChecked(), false);
+  assert.ok(await soundToggle.isChecked());
+  assert.equal(await page.evaluate(() => window.playedSounds.length), 0);
   assert.equal(await page.locator("#password,#confirm").count(), 0);
   await page.keyboard.press("Space");
   assert.ok(await toggle.isChecked());
-  if (!requiresPasswords) await toggle.uncheck();
+  if (!requiresPasswords) {
+    await toggle.uncheck();
+    await soundToggle.uncheck();
+  }
   await page.keyboard.press("Escape");
   assert.ok(await settings.evaluate((el) => el === document.activeElement));
   if (requiresPasswords) {
@@ -92,6 +118,19 @@ async function runFlow(requiresPasswords) {
     assert.equal(await page.locator("#password").getAttribute("type"), "password");
     assert.equal(await page.locator("#password").inputValue(), "");
     assert.equal(await page.locator("#confirm").inputValue(), "");
+    await page.locator("#password").fill(passwords[0]);
+    await page.locator("#confirm").fill("mistyped");
+    await button("Show password").click();
+    await button("Join the draw").click();
+    await page.locator("#confirm[aria-invalid=true]:focus").waitFor();
+    assert.equal(await page.locator("#password").getAttribute("type"), "password");
+    assert.equal(await page.locator("#password").inputValue(), passwords[0]);
+    await page.locator("#confirm").fill(passwords[0]);
+    assert.equal(await page.getByRole("alert").count(), 0);
+    await page.locator("#gift-hint").fill("🎁".repeat(101));
+    await button("Join the draw").click();
+    await page.locator("#gift-hint[aria-invalid=true]:focus").waitFor();
+    assert.equal(await page.locator("#confirm").inputValue(), passwords[0]);
   }
   async function join(page, name, i, protectedEntry = requiresPasswords) {
     await page.locator("#name").fill(name);
@@ -114,12 +153,16 @@ async function runFlow(requiresPasswords) {
   for (const [i, name] of names.entries()) {
     await join(page, name, i);
     if (i === 0) {
+      if (requiresPasswords) await page.waitForFunction(() => window.playedSounds.some(c => c.offset >= 6.5 && c.peak > .03));
       await settings.click();
       assert.ok(await toggle.isDisabled());
+      assert.ok(await soundToggle.isEnabled());
+      assert.equal(await soundToggle.isChecked(), requiresPasswords);
       assert.equal(await toggle.isChecked(), requiresPasswords);
       await settingsDialog.getByRole("button", { name: "Done" }).click();
     }
     assert.equal(await button("Draw names").isEnabled(), i + 1 >= 3);
+    if (i === 1) await page.getByText("Add 1 more person to draw names.").waitFor();
   }
   const registrationMs = Math.round((performance.now() - start) / names.length);
   async function openDeleteDialog(page, trigger, touch = false) {
@@ -152,6 +195,10 @@ async function runFlow(requiresPasswords) {
   const ornament = page.locator(".ornament-slot").first();
   await ornament.locator(".bauble-name").hover();
   await ornament.locator(".bauble-name").press("Enter");
+  assert.equal(
+    await ornament.locator(".bauble-hanger").evaluate(el => el.getAnimations().length > 0),
+    fullMotion,
+  );
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(await page.locator(".count").textContent(), "3 joined");
   const deleteButton = button("Delete " + names[2]);
@@ -167,6 +214,7 @@ async function runFlow(requiresPasswords) {
   ));
   assert.ok(await button("Draw names").isDisabled());
   await join(page, names[2], 2);
+  if (!requiresPasswords) await page.setViewportSize({ width: 390, height: 844 });
   await button("Draw names").click();
   await page
     .getByRole("dialog")
@@ -192,9 +240,15 @@ async function runFlow(requiresPasswords) {
   );
   assert.equal(await page.locator(".match-qr,.choices,.recipient").count(), 0);
   const cards = shuffle.locator(".shuffle-mail");
-  if (process.env.TEST_DRAW_MOTION === "full") {
+  const stageRatio = await shuffle.locator("svg").first().evaluate(svg =>
+    svg.viewBox.baseVal.width / svg.viewBox.baseVal.height,
+  );
+  assert.equal(stageRatio < 1.5, !requiresPasswords);
+  if (fullMotion) {
     assert.ok(
-      await cards.first().evaluate((el) => el.getAnimations().length > 0),
+      await cards.evaluateAll(els => els.every(el =>
+        el.getAnimations().length > 0 && getComputedStyle(el).offsetPath !== "none",
+      )),
     );
   } else {
     assert.equal(
@@ -202,7 +256,21 @@ async function runFlow(requiresPasswords) {
       0,
     );
   }
+  if (requiresPasswords) {
+    await page.waitForFunction(full => window.playedSounds.some(c => c.peak > .03 &&
+      (full ? c.duration > 4.5 : c.offset >= 5 && c.offset < 5.46)), fullMotion);
+    if (fullMotion) {
+      await settings.click();
+      await soundToggle.uncheck();
+      await page.waitForFunction(() => window.playedSounds.find(c => c.duration > 4.5)?.ended, null, { timeout: 1000 });
+      await soundToggle.check();
+      await settingsDialog.getByRole("button", { name: "Done" }).click();
+    }
+  } else {
+    assert.equal(await page.evaluate(() => window.playedSounds.length), 0);
+  }
   await page.getByRole("heading", { name: "Choose your name" }).waitFor();
+  assert.equal(await page.getByRole("searchbox").count(), 0);
   const choose = async (i) => {
     await page
       .locator(".choices button")
@@ -213,6 +281,17 @@ async function runFlow(requiresPasswords) {
       })
       .click();
   };
+  await page.setViewportSize({ width: 320, height: 740 });
+  await choose(2);
+  const back = button("Back to names");
+  await back.waitFor();
+  assert.ok(await page.locator("h1").evaluate(el => el === document.activeElement));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await back.click();
+  await page.getByText("0 of 3 collected", { exact: true }).waitFor();
+  assert.equal(await page.locator(".choices button:focus strong").textContent(), names[2]);
+  assert.equal(await page.locator(".match-qr").count(), 0);
+  await page.setViewportSize({ width: 1366, height: 768 });
   const links = [];
   for (let i = 0; i < names.length; i++) {
     await choose(i);
@@ -274,7 +353,24 @@ async function runFlow(requiresPasswords) {
     await page.getByRole("heading", { name: "Choose your name" }).waitFor();
     assert.equal(await qr.count(), 0);
   }
+  await choose(2);
+  await button("Done & pass the laptop").click();
+  await page.getByText("1 of 3 collected", { exact: true }).waitFor();
+  assert.equal(await page.locator(".choices small").count(), 1);
   await button("End session").click();
+  await page.getByRole("dialog").getByText("2 envelopes are still marked uncollected.").waitFor();
+  await button("Cancel").click();
+  for (const i of [0, 1]) {
+    await choose(i);
+    await button("Done & pass the laptop").click();
+  }
+  await page.getByText("3 of 3 collected", { exact: true }).waitFor();
+  await page.getByRole("heading", { name: "All envelopes collected" }).waitFor();
+  await choose(0);
+  await button("Back to names").click();
+  assert.equal(await page.locator(".choices small").count(), 3);
+  await button("End session").click();
+  await page.getByRole("dialog").getByText("Everyone has marked their envelope collected.").waitFor();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "End session" })
@@ -283,6 +379,8 @@ async function runFlow(requiresPasswords) {
   await settings.click();
   assert.ok(await toggle.isEnabled());
   assert.equal(await toggle.isChecked(), false);
+  assert.equal(await soundToggle.isChecked(), requiresPasswords);
+  if (!requiresPasswords) assert.equal(await page.evaluate(() => window.playedSounds.length), 0);
   await settingsDialog.getByRole("button", { name: "Done" }).click();
   assert.equal(await page.locator(".count").textContent(), "0 joined");
   assert.equal(page.url(), url);
@@ -308,16 +406,34 @@ async function runFlow(requiresPasswords) {
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
+    reducedMotion,
   });
+  await mobile.addInitScript(observeSound);
   const phone = await mobile.newPage();
   const network = [];
   phone.on("request", (r) => network.push(r.url()));
   const results = [];
   const reveal = phone.getByRole("button", { name: "Reveal my match" });
+  for (const fragment of ["#envelope=v4.AUEA", "#envelope=v2.AUEA", "#envelope=v99.missing"]) {
+    await phone.goto(url + fragment);
+    await phone.getByRole("heading", { name: "This envelope link can’t be read" }).waitFor();
+    assert.equal(await phone.locator("main button, main input").count(), 0);
+  }
   async function openSavedLink(i) {
     if (requiresPasswords) await phone.locator("#unlock").fill(passwords[i]);
     await reveal.click();
   }
+  const envelopeLayout = () => phone.locator(".phone-card").evaluate(card => {
+    const bounds = card.getBoundingClientRect();
+    return {
+      width: bounds.width,
+      height: bounds.height,
+      top: bounds.top + window.scrollY,
+      controls: [".primary", ".quiet", ".save-note"].map(selector =>
+        card.querySelector(selector).getBoundingClientRect().top - bounds.top,
+      ),
+    };
+  });
   for (const [i, link] of links.entries()) {
     await phone.goto(link);
     await phone
@@ -331,12 +447,24 @@ async function runFlow(requiresPasswords) {
     for (const name of names.filter((name) => name !== names[i]))
       assert.ok(!locked.includes(name));
     await reveal.waitFor();
+    const sealedLayout = await envelopeLayout();
+    if (i === 0) {
+      await phone.getByRole("button", { name: "Settings" }).tap();
+      const preferences = phone.getByRole("dialog", { name: "Envelope settings" });
+      const sound = preferences.getByRole("switch", { name: "Sound effects" });
+      assert.ok(await sound.isChecked());
+      if (!requiresPasswords) await sound.uncheck();
+      await preferences.getByRole("button", { name: "Done" }).tap();
+    }
     assert.equal(await phone.locator("#unlock").count(), requiresPasswords ? 1 : 0);
     assert.equal(await phone.locator(".recipient,.choices").count(), 0);
     if (i === 0 && requiresPasswords) {
       await phone.locator("#unlock").fill(passwords[1]);
       await phone.locator("#unlock").press("Enter");
       await phone.getByRole("alert").waitFor();
+      assert.deepEqual(await envelopeLayout(), sealedLayout);
+      assert.equal(await phone.evaluate(() => window.playedSounds.length), 0);
+      assert.ok(await phone.locator("#unlock").evaluate(el => el === document.activeElement));
       await phone.locator("#unlock").fill(passwords[0]);
       await phone.evaluate(() => {
         document.querySelector("#unlock").form.requestSubmit();
@@ -347,6 +475,12 @@ async function runFlow(requiresPasswords) {
     }
     await openSavedLink(i);
     await phone.locator(".recipient").waitFor();
+    assert.deepEqual(await envelopeLayout(), sealedLayout);
+    if (i === 0 && !requiresPasswords) {
+      assert.equal(await phone.evaluate(() => window.playedSounds.length), 0);
+    } else {
+      await phone.waitForFunction(() => window.playedSounds.some(c => c.offset >= 8.2 && c.peak > .03));
+    }
     await phone
       .getByText(names[i] + ", you’re buying a gift for…", { exact: true })
       .waitFor();
@@ -361,11 +495,21 @@ async function runFlow(requiresPasswords) {
     else if (i === 2) await phone.reload();
     else await phone.getByRole("button", { name: "Hide my match" }).click();
     await reveal.waitFor();
+    assert.deepEqual(await envelopeLayout(), sealedLayout);
+    if (i === 0) assert.ok(await reveal.evaluate(el => el === document.activeElement));
     assert.equal(await phone.locator(".recipient,.gift-note").count(), 0);
     await phone.reload();
+    await phone.evaluate(() => Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async data => {
+        window.shareAtOpen = { url: data.url, privateElements: document.querySelectorAll(".recipient,.gift-note").length };
+      },
+    }));
     await openSavedLink(i);
     assert.equal(await phone.locator(".recipient").textContent(), name);
     assert.deepEqual(await note.allTextContents(), giftHint ? [giftHint] : []);
+    await phone.getByRole("button", { name: "Share envelope link" }).click();
+    assert.deepEqual(await phone.evaluate(() => window.shareAtOpen), { url: link, privateElements: 0 });
   }
   assert.deepEqual(new Set(results), new Set(names));
   // Some browser automation events report the full navigation URL. Inspect
@@ -394,6 +538,10 @@ async function runFlow(requiresPasswords) {
   await join(phone, "Robin", 0, false);
   const nameButton = phone.getByRole("button", { name: "Swing ornament for Robin" });
   await nameButton.getByText("Robin").tap();
+  assert.equal(
+    await phone.locator(".bauble-hanger").evaluate(el => el.getAnimations().length > 0),
+    fullMotion,
+  );
   for (const target of [nameButton, nameButton.getByText("Robin")]) {
     assert.equal(
       await target.evaluate((el) => getComputedStyle(el).webkitTapHighlightColor),
@@ -429,9 +577,41 @@ async function runFlow(requiresPasswords) {
   );
   await context.close();
 }
+async function checkNameSearch() {
+  const page = await browser.newPage({viewport: { width: 320, height: 740 }, reducedMotion: "reduce"});
+  const names = ["Holly", "Mira", "Éva Patel", "Noel", "Ivy", "Robin", "雪", "Holly May", "Ravi", "Nina", "Sam", "Luca"];
+  const search = page.getByRole("searchbox", {name: "Find your name"});
+  for (const groupSize of [11, 12]) {
+    await page.goto(url);
+    for (const name of names.slice(0, groupSize)) {
+      await page.locator("#name").fill(name);
+      await page.getByRole("button", {name: "Join the draw"}).click();
+    }
+    await page.getByRole("button", {name: "Draw names"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Draw names"}).click();
+    await page.getByRole("heading", {name: "Choose your name"}).waitFor();
+    assert.equal(await page.locator(".choices button").count(), groupSize);
+    assert.equal(await search.count(), groupSize === 12 ? 1 : 0);
+  }
+  await search.fill("holly");
+  assert.equal(await page.locator(".choices button").count(), 2);
+  await search.fill("missing");
+  await page.getByText("No names match your search.").waitFor();
+  await page.getByRole("button", {name: "Clear name search"}).click();
+  assert.ok(await search.evaluate(el => el === document.activeElement));
+  assert.equal(await page.locator(".choices button").count(), 12);
+  await search.fill("E\u0301VA   pat");
+  await page.getByRole("button", {name: "Éva Patel", exact: true}).click();
+  await page.getByRole("button", {name: "Done & pass the laptop"}).click();
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await page.locator(".choices button").count(), 12);
+  await page.getByText("1 of 12 collected", {exact: true}).waitFor();
+  await page.close();
+}
 try {
   await runFlow(false);
   await runFlow(true);
+  await checkNameSearch();
 } finally {
   await browser.close();
 }

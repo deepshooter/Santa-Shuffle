@@ -1,11 +1,17 @@
 import "./shuffle.css";
 import type { Participant } from "../../game/session";
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 
 import { ShuffleParcel } from "./ShuffleParcel";
 import robin from "../../assets/post-robin.svg?inline";
 
 export const shuffleDuration = 4900;
+const portraitStage = window.matchMedia("(max-width: 600px)");
+
+function subscribeToStage(resize: () => void) {
+  portraitStage.addEventListener("change", resize);
+  return () => portraitStage.removeEventListener("change", resize);
+}
 
 function EnvelopeLabel({ name }: { name: string }) {
   const label = useRef<SVGTextElement>(null);
@@ -45,9 +51,12 @@ export function DrawShuffle({
 }: {
   roster: readonly Participant[];
 }) {
-  const columns = Math.ceil(Math.sqrt(roster.length * 1.75));
+  const compact = useSyncExternalStore(subscribeToStage, () => portraitStage.matches);
+  const width = compact ? 410 : 660;
+  const height = compact ? 348 : 300;
+  const columns = Math.ceil(Math.sqrt(roster.length * (compact ? 1 : 1.75)));
   const rows = Math.ceil(roster.length / columns);
-  const scale = Math.min(1, 610 / (columns * 161), 260 / (rows * 103));
+  const scale = Math.min(1, (width - 32) / (columns * 161), (height - 40) / (rows * 103));
 
   return (
     <div
@@ -55,7 +64,7 @@ export function DrawShuffle({
       style={{ "--shuffle-duration": shuffleDuration + "ms" } as CSSProperties}
     >
       <h1 role="status">Shuffling your envelopes…</h1>
-      <svg className="shuffle-table" viewBox="0 0 660 300" aria-hidden="true">
+      <svg className="shuffle-table" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
         <defs>
           <pattern
             id="parcel-print"
@@ -80,10 +89,16 @@ export function DrawShuffle({
             <stop stopColor="#c37859" />
             <stop offset="1" stopColor="#873c33" />
           </linearGradient>
+          <radialGradient id="parcel-light">
+            <stop stopColor="#f8d595" stopOpacity=".46" />
+            <stop offset=".45" stopColor="#e9bc75" stopOpacity=".18" />
+            <stop offset="1" stopColor="#e9bc75" stopOpacity="0" />
+          </radialGradient>
           <path id="shuffle-star" d="M0-7Q1-1 6 0Q1 1 0 7Q-1 1-6 0Q-1-1 0-7Z" />
         </defs>
-        <g transform="translate(330 150)">
-          <g className="shuffle-orbit" fill="none">
+        <g transform={`translate(${width / 2} ${height / 2})`}>
+          <ellipse className="parcel-light" cy="-9" rx="112" ry="62" fill="url(#parcel-light)" />
+          <g className="shuffle-orbit" fill="none" transform={`scale(${width / 660} 1)`}>
             <path
               id="ribbon-route"
               pathLength="1"
@@ -115,21 +130,27 @@ export function DrawShuffle({
             const rowLength = Math.min(columns, roster.length - row * columns);
             const x = ((i % columns) - (rowLength - 1) / 2) * 161 * scale;
             const y = (row - (rows - 1) / 2) * 103 * scale;
-            const angle = i * 2.39996;
+            // Alternate sides and vary the radius so the envelopes weave past one another.
+            const side = i % 2 === 0 ? -1 : 1;
+            const lane = ((i * 7) % 17) / 16;
+            const reach = width * (.22 + .09 * lane);
+            const crest = 45 + 42 * lane;
+            const route = [
+              `M ${x} ${y}`,
+              `C ${x} ${y - 30} ${side * (reach - 26)} ${-crest - 26} ${side * reach} ${-crest}`,
+              `S ${side * (reach + 22)} 94 ${side * reach * .47} 52`,
+              `S ${-side * (reach - 48)} ${-crest - 24} ${-side * reach} ${-crest + 12}`,
+              `S ${-side * (reach - 30)} 89 ${-side * 51} 40`,
+              "S 6 -55 0 22",
+            ].join(" ");
             const style = {
+              "--flight-path": `path("${route}")`,
+              "--letter-delay": (i / (roster.length - 1)) * 350 + "ms",
               "--home-x": x + "px",
               "--home-y": y + "px",
               "--size": scale,
               "--tilt": ((i % 3) - 1) * 5 + "deg",
-              "--arc-x": Math.cos(angle) * 202 + "px",
-              "--arc-y": Math.sin(angle) * 80 + "px",
-              "--cross-x": Math.cos(angle + 2.6) * 172 + "px",
-              "--cross-y": Math.sin(angle + 2.6) * 82 + "px",
-              "--lift-x": Math.cos(angle + 1.1) * 172 + "px",
-              "--lift-y": Math.sin(angle + 1.1) * 66 - 25 + "px",
-              "--swing": (i % 2 ? 14 : -14) + "deg",
-              "--stack-x": ((i % 5) - 2) * 2 + "px",
-              "--stack-y": ((i % 4) - 2) * 2 + "px",
+              "--bank": side * (11 + 6 * lane) + "deg",
             } as CSSProperties;
             return (
               <g key={id} className="shuffle-mail" style={style}>
@@ -199,16 +220,11 @@ export function DrawShuffle({
             <image href={robin} x="0" y="-72" width="106" height="76" />
           </g>
           <g className="shuffle-sparks" fill="#ffe2a1">
-            {Array.from({ length: 12 }, (_, i) => {
-              const a = (i * Math.PI) / 6;
-              return (
-                <use
-                  key={i}
-                  href="#shuffle-star"
-                  transform={`translate(${Math.cos(a) * 122} ${Math.sin(a) * 74}) scale(${i % 2 ? 0.55 : 1})`}
-                />
-              );
-            })}
+            {[[-80, -17, .8], [-55, -61, .52], [0, -81, .7], [73, -52, .55], [99, -8, .9], [-92, 17, .42]].map(([x, y, size], i) => (
+              <g key={i} transform={`translate(${x} ${y}) scale(${size})`}>
+                <use href="#shuffle-star" style={{ animationDelay: `${i * 24}ms` }} />
+              </g>
+            ))}
           </g>
         </g>
       </svg>

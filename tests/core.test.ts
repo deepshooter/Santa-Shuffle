@@ -129,13 +129,14 @@ test("portable envelopes authenticate the recipient, key, owner context and vers
   const name = "🎄".repeat(60);
   const owner = "雪".repeat(60);
   const fragment = await cryptoOps.seal(key, name, owner);
-  assert.equal(cryptoOps.envelopeOwner(fragment), owner);
+  assert.deepEqual(cryptoOps.describeEnvelope(fragment), { owner, requiresPassword: true });
   assert.deepEqual(await cryptoOps.openEnvelope(fragment, phrase), {
     name,
     hint: "",
   });
   const hint = "🎁".repeat(100);
   const withHint = await cryptoOps.seal(key, name, owner, hint);
+  assert.deepEqual(cryptoOps.describeEnvelope(withHint), { owner, requiresPassword: true });
   assert.deepEqual(await cryptoOps.openEnvelope(withHint, phrase), {
     name,
     hint,
@@ -159,7 +160,7 @@ test("portable envelopes authenticate the recipient, key, owner context and vers
   const relabelled = Buffer.from(encoded, "base64url");
   relabelled.set(Buffer.from("雲"), 1);
   const changed = cryptoOps.envelopePrefix + relabelled.toString("base64url");
-  assert.notEqual(cryptoOps.envelopeOwner(changed), owner);
+  assert.notEqual(cryptoOps.describeEnvelope(changed)?.owner, owner);
   await assert.rejects(cryptoOps.openEnvelope(changed, phrase));
   for (const invalid of [
     "#envelope=v3." + encoded,
@@ -251,7 +252,7 @@ test("link-only envelopes open independently and reject damaged or relabelled li
   for (const hint of ["", "🎁".repeat(100)]) {
     const link = await cryptoOps.seal(null, name, owner, hint);
     assert.equal(cryptoOps.needsEnvelopePassword(link), false);
-    assert.equal(cryptoOps.envelopeOwner(link), owner);
+    assert.deepEqual(cryptoOps.describeEnvelope(link), { owner, requiresPassword: false });
     assert.deepEqual(await cryptoOps.openEnvelope(link), { name, hint });
     assert.notEqual(link, await cryptoOps.seal(null, name, owner, hint));
     const [prefix, data] = link.split(".");
@@ -274,9 +275,21 @@ test("link-only envelopes open independently and reject damaged or relabelled li
 test("saved unlabelled v1 envelopes still open", async () => {
   const legacy =
     "#envelope=v1.5dbsdCi-RaeA2TaoCxl1ALKVvIGZXET3gGSpkJpqdNUg5LEtt5YFI8Hh2_VrjnRJlHcUyba4ff9VRFWuAJqRY10jt7F_odjtnzVhaBySiSfeI3an2MzWyc6IvQsQMZD96-M-RDQ9Z-T4ZXJbk588Iq9ojWDdpLL-3Ix6m52ovXoHcROb5PBcYfvorfhYodByNL3u76hiE69uFaNtE3HRNFbG040BFG8cMUaC-V9vkKPYlXWhayYZb-i50JVHqVeDzq8yA-6dzW6wMTD9wx21OusiuDfrsMIaBORgqcZEpAs1vesjYHnDbLtJA5BnCjnGdJ62EbfFWrbw5XFGLk4cyz6uyuiCPQtye39UB3yvZIqSIHCmG4mwXNx5o1lDjtLc5UmqkntjKUq6NOF6gZgnb_SLR_zLYvIMf5S9nScKpWBYYTo3";
-  assert.equal(cryptoOps.envelopeOwner(legacy), null);
+  assert.deepEqual(cryptoOps.describeEnvelope(legacy), { owner: null, requiresPassword: true });
   assert.deepEqual(await cryptoOps.openEnvelope(legacy, "legacy test phrase"), {
     name: "Fictional Robin",
     hint: "",
   });
+});
+
+test("unreadable links are identified before showing the envelope controls", async () => {
+  const incomplete = Buffer.from([1, 65, 0]).toString("base64url");
+  for (const fragment of [
+    "#envelope=",
+    "#envelope=v1.?",
+    ...["v1", "v2", "v3", "v4", "v5"].map((version) => `#envelope=${version}.${incomplete}`),
+  ]) {
+    assert.equal(cryptoOps.describeEnvelope(fragment), null);
+    await assert.rejects(cryptoOps.openEnvelope(fragment, phrase));
+  }
 });

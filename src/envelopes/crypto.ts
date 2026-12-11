@@ -204,25 +204,31 @@ function readEnvelope(fragment: string) {
     atob(encoded.replaceAll("-", "+").replaceAll("_", "/")),
     (c) => c.charCodeAt(0),
   );
-  if (prefix === legacyPrefix)
-    return { bytes, owner: new Uint8Array(0), name: null, prefix };
-  const length = bytes[0];
-  if (!length || length > 240 || bytes.length <= length + 1)
-    throw Error("Invalid envelope");
-  const owner = bytes.subarray(1, 1 + length);
-  const name = decoder.decode(owner);
-  if (!name.trim() || [...name].length > 60) throw Error("Invalid envelope");
-  return {
-    bytes: bytes.subarray(1 + length),
-    owner,
-    name,
-    prefix,
-  };
+  let owner = bytes.subarray(0, 0);
+  let name = null;
+  let payload = bytes;
+  if (prefix !== legacyPrefix) {
+    const length = bytes[0];
+    if (!length || length > 240 || bytes.length <= length + 1)
+      throw Error("Invalid envelope");
+    owner = bytes.subarray(1, 1 + length);
+    name = decoder.decode(owner);
+    if (!name.trim() || [...name].length > 60) throw Error("Invalid envelope");
+    payload = bytes.subarray(1 + length);
+  }
+  if (prefix === linkPrefix) {
+    // 32-byte key, 12-byte IV, encrypted length-prefixed name and hint, 16-byte tag.
+    if (payload.length < 62 || payload.length > 61 + 240 + 4 * maxHintLength)
+      throw Error("Invalid envelope");
+    return { bytes: payload, owner, name, prefix, layout: null };
+  }
+  return { bytes: payload, owner, name, prefix, layout: passwordLayout(payload, prefix === hintedPrefix) };
 }
 
-export function envelopeOwner(fragment: string) {
+export function describeEnvelope(fragment: string) {
   try {
-    return readEnvelope(fragment).name;
+    const { name, layout } = readEnvelope(fragment);
+    return { owner: name, requiresPassword: layout !== null };
   } catch {
     return null;
   }
@@ -232,12 +238,7 @@ export function needsEnvelopePassword(fragment: string) {
   return !fragment.startsWith(linkPrefix);
 }
 
-async function decryptPasswordEnvelope(
-  bytes: Bytes,
-  owner: Bytes,
-  hinted: boolean,
-  password: string,
-) {
+function passwordLayout(bytes: Bytes, hinted: boolean) {
   const size = (bytes[60] << 8) | bytes[61];
   const pointStart = 62 + size,
     nonceStart = pointStart + 65,
@@ -245,10 +246,20 @@ async function decryptPasswordEnvelope(
   if (
     size < 32 ||
     size > 400 ||
-    bytes.length <= cipherStart + 16 ||
+    bytes.length < cipherStart + (hinted ? 19 : 17) ||
     bytes.length > cipherStart + 256 + (hinted ? 1 + 4 * maxHintLength : 0)
   )
     throw Error("Invalid envelope");
+  return { pointStart, nonceStart, cipherStart };
+}
+
+async function decryptPasswordEnvelope(
+  bytes: Bytes,
+  owner: Bytes,
+  hinted: boolean,
+  password: string,
+  { pointStart, nonceStart, cipherStart }: ReturnType<typeof passwordLayout>,
+) {
   const context = bytes.subarray(0, 32),
     salt = bytes.subarray(32, 48);
   const aes = await passwordKey(password, salt, "unwrapKey");
@@ -280,12 +291,9 @@ async function decryptPasswordEnvelope(
 }
 
 export async function openEnvelope(fragment: string, password?: string): Promise<Match> {
-  const { bytes, owner, prefix } = readEnvelope(fragment);
+  const { bytes, owner, prefix, layout } = readEnvelope(fragment);
   let decoded: ArrayBuffer;
-  if (prefix === linkPrefix) {
-    // 32-byte key, 12-byte IV, encrypted length-prefixed name and hint, 16-byte tag.
-    if (bytes.length < 62 || bytes.length > 61 + 240 + 4 * maxHintLength)
-      throw Error("Invalid envelope");
+  if (layout === null) {
     const key = await crypto.subtle.importKey(
       "raw", bytes.subarray(0, 32), "AES-GCM", false, ["decrypt"],
     );
@@ -296,7 +304,7 @@ export async function openEnvelope(fragment: string, password?: string): Promise
     );
   } else {
     if (password === undefined) throw Error("Envelope password required");
-    decoded = await decryptPasswordEnvelope(bytes, owner, prefix === hintedPrefix, password);
+    decoded = await decryptPasswordEnvelope(bytes, owner, prefix === hintedPrefix, password, layout);
   }
   const plain = new Uint8Array(decoded);
   try {

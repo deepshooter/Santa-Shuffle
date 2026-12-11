@@ -1,5 +1,6 @@
-import { minParticipants, type Participant } from "../game/session";
+import { maxParticipants, minParticipants, type Participant } from "../game/session";
 import { Icon } from "../shared/Icon";
+import { soundEffects } from "../sound/effects";
 
 type Props = {
   people: readonly Participant[];
@@ -8,23 +9,28 @@ type Props = {
   requestRemove: (person: Participant) => void;
 };
 
-function nudge(hanger: HTMLElement) {
-  hanger.getAnimations().forEach((animation) => animation.cancel());
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const frames = reduced
-    ? [
-        { filter: "brightness(1)" },
-        { filter: "brightness(1.12) saturate(1.4)" },
-        { filter: "brightness(1)" },
-      ]
-    : [0, -6, 4, -2, 0].map((angle) => ({ transform: `rotate(${angle}deg)` }));
-  hanger.animate(frames, {
-    duration: reduced ? 350 : 680,
-    easing: "ease-in-out",
-  });
+function nudge(target: HTMLElement, clientX?: number) {
+  const hanger = target.closest<HTMLElement>(".bauble-hanger");
+  if (!hanger || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // A moving name can pass under the pointer again during the same swing.
+  if (hanger.getAnimations().some((animation) => animation.playState === "running")) return;
+  const bounds = hanger.getBoundingClientRect();
+  const direction = clientX !== undefined && clientX < bounds.left + bounds.width / 2 ? -1 : 1;
+  const swing = [0, 8, -5.1, 2.9, -1.35, .45, 0];
+  const timing = { duration: 1140 };
+  const rotation = (angle: number) => ({ transform: `rotate(${angle}deg)`, easing: "ease-in-out" });
+  hanger.animate(swing.map((angle) => rotation(direction * angle)), timing);
+  hanger.querySelector(".bauble-reflection")?.animate(
+    swing.map((angle) => rotation(-23 - direction * angle * 1.45)), timing,
+  );
 }
 
 export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
+  const needed = Math.max(0, minParticipants - people.length);
+  let drawHelp = "Ready when everyone has joined.";
+  if (needed > 0) drawHelp = `Add ${needed} more ${needed === 1 ? "person" : "people"} to draw names.`;
+  if (people.length === 0) drawHelp = `Gather at least ${minParticipants} people to draw names.`;
+  if (people.length === maxParticipants) drawHelp = `All ${maxParticipants} places are filled. Ready to draw!`;
   return (
     <section className="roster" aria-labelledby="roster-heading">
       <div className="roster-head">
@@ -38,22 +44,20 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
               <div
                 className="bauble-hanger"
                 onPointerEnter={(event) => {
-                  if (event.pointerType === "mouse") nudge(event.currentTarget);
+                  if (event.pointerType === "mouse") nudge(event.currentTarget, event.clientX);
                 }}
               >
                 <div className="bauble-face">
+                  <span className="bauble-reflection" aria-hidden="true" />
                   <button
                     type="button"
                     className="bauble-name"
                     id={`ornament-${p.id}`}
                     aria-label={"Swing ornament for " + p.name}
-                    onClick={(event) =>
-                      nudge(
-                        event.currentTarget.closest<HTMLElement>(
-                          ".bauble-hanger",
-                        )!,
-                      )
-                    }
+                    onClick={(event) => {
+                      nudge(event.currentTarget, event.detail ? event.clientX : undefined);
+                      soundEffects.play("ornament");
+                    }}
                   >
                     <bdi>{p.name}</bdi>
                   </button>
@@ -76,11 +80,7 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
         </ul>
       )}
       <div className="roster-controls">
-        <p>
-          {people.length < minParticipants
-            ? "Gather at least 3 people to draw names."
-            : "Ready when everyone has joined."}
-        </p>
+        <p>{drawHelp}</p>
         <button
           className="draw"
           disabled={people.length < minParticipants || busy}

@@ -26,6 +26,8 @@ npm run preview
 4. On the phone, check the name on the envelope. Enter your own password if the session requires one, then tap **Reveal my match**. **Hide my match**, Escape or leaving the window hides the result. Bookmark the complete link or send it to yourself using the share sheet. Anyone with a link-only envelope can reveal its match. For a protected envelope, keep the password separate.
 5. End the session once everyone has their code. Ending, refreshing or leaving clears the laptop. A new session starts with passwords off. Saved links keep their original access mode and still work while the site is available at the same address.
 
+**Settings → Sound effects** controls the current tab on the laptop or phone. Sound starts on each time the page loads and can be changed throughout the draw. Reduced-motion mode uses a short paper sound for the shuffle.
+
 ## QR links and privacy
 
 - Use a **phone-accessible HTTPS site** for a real gathering. A QR code generated on localhost points back to the scanning device’s localhost. The local preview is suitable for testing in another browser on the laptop. Once hosted, create the draw at the final site address.
@@ -43,6 +45,7 @@ npm run preview
 | `src/game/` | Owns participant validation, password policy, draw rules and the in-memory session. The session publishes a read-only snapshot containing the phase, settings and public roster. |
 | `src/host/` | Runs the shared-laptop flow. Registration, dialogs, handoff and QR display have separate components. The draw illustration, timing and animation styles live in `host/shuffle/`. |
 | `src/envelopes/` | Encodes and opens portable envelopes, builds their links and renders the phone reveal. A saved envelope can open independently of its original host session. |
+| `src/sound/` | Plays short cues from a bundled stereo recording and keeps the sound preference in memory. |
 | `src/shared/` | Holds the shared header, icons and browser privacy lifecycle. The host clears the session on navigation. The phone hides the result and invalidates pending reveals. |
 | `src/assets/` and `src/styles/` | Contain bundled artwork and site-wide styles. |
 

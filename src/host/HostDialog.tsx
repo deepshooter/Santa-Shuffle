@@ -1,39 +1,11 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Participant } from "../game/session";
+import { Modal } from "../shared/Modal";
+import { SettingsDialog, SettingSwitch } from "../shared/SettingsDialog";
 
 export type DialogState =
   | { kind: "settings" | "guide" | "draw" | "end" }
   | { kind: "remove"; person: Participant };
-
-function Modal({
-  title,
-  children,
-  close,
-}: {
-  title: string;
-  children: ReactNode;
-  close: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby="modal-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-    >
-      <h2 id="modal-title">{title}</h2>
-      {children}
-    </dialog>
-  );
-}
 
 function Confirmation({ title, label, children, close, confirm }: {
   title: string;
@@ -58,6 +30,7 @@ type Props = {
   requiresPasswords: boolean;
   canChangePasswords: boolean;
   count: number;
+  collectedCount: number;
   close: () => void;
   changePasswords: (enabled: boolean) => void;
   draw: () => void;
@@ -66,36 +39,21 @@ type Props = {
 };
 
 export function HostDialog({
-  dialog, requiresPasswords, canChangePasswords, count, close, changePasswords, draw, end, remove,
+  dialog, requiresPasswords, canChangePasswords, count, collectedCount, close, changePasswords, draw, end, remove,
 }: Props) {
   if (dialog.kind === "settings") {
     return (
-      <Modal title="Session settings" close={close}>
-        <div className="session-passwords">
-          <label>
-            Require envelope passwords
-            <input
-              type="checkbox"
-              role="switch"
-              aria-describedby="session-password-help"
-              checked={requiresPasswords}
-              disabled={!canChangePasswords}
-              onChange={(event) => changePasswords(event.currentTarget.checked)}
-            />
-          </label>
-          <p id="session-password-help">
-            {requiresPasswords
-              ? "Each person sets their own password."
-              : "Anyone with an envelope link can reveal its match."}{" "}
-            {canChangePasswords
-              ? "This setting locks when the first person joins."
-              : "This setting is locked for this session."}
-          </p>
-        </div>
-        <button className="primary" onClick={close}>
-          Done
-        </button>
-      </Modal>
+      <SettingsDialog close={close}>
+        <SettingSwitch label="Require envelope passwords" checked={requiresPasswords}
+          disabled={!canChangePasswords} change={changePasswords}>
+          {requiresPasswords
+            ? "Each person sets their own password."
+            : "Anyone with an envelope link can reveal its match."}{" "}
+          {canChangePasswords
+            ? "This setting locks when the first person joins."
+            : "This setting is locked for this session."}
+        </SettingSwitch>
+      </SettingsDialog>
     );
   }
   if (dialog.kind === "guide") {
@@ -138,6 +96,7 @@ export function HostDialog({
     );
   }
   const ending = dialog.kind === "end";
+  const remaining = count - collectedCount;
   return (
     <Confirmation
       title={ending ? "End this session?" : "Draw names?"}
@@ -146,7 +105,12 @@ export function HostDialog({
       confirm={ending ? end : draw}
     >
       {ending
-        ? "This clears the roster and codes from the laptop. Saved codes and links will still work. Make sure everyone has theirs."
+        ? <>
+            <strong>{remaining === 0 ? "Everyone has marked their envelope collected."
+              : remaining === 1 ? "1 envelope is still marked uncollected."
+              : `${remaining} envelopes are still marked uncollected.`}</strong>{" "}
+            Ending clears the roster and QR codes from this laptop. Saved links and photos of codes still work.
+          </>
         : count + " participants have joined. Drawing locks the roster and prepares one private envelope for each person."}
     </Confirmation>
   );
