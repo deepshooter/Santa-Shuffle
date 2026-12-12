@@ -1,9 +1,9 @@
 import { useMemo, type RefObject } from "react";
-import qrcode from "qrcode-generator";
 import robin from "../assets/post-robin.svg?inline";
 import { needsEnvelopePassword } from "../envelopes/crypto";
 import { envelopeUrl } from "../envelopes/links";
 import { Icon } from "../shared/Icon";
+import { envelopeQrImage } from "./envelopeQrImage";
 
 export function ScanCard({
   owner,
@@ -18,12 +18,7 @@ export function ScanCard({
   back: () => void;
   heading: RefObject<HTMLHeadingElement | null>;
 }) {
-  const image = useMemo(() => {
-    const code = qrcode(0, "M");
-    code.addData(envelopeUrl(fragment), "Byte");
-    code.make();
-    return code.createDataURL(5, 20);
-  }, [fragment]);
+  const image = useMemo(() => envelopeQrImage(owner, envelopeUrl(fragment)), [owner, fragment]);
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   return (
     <>
@@ -56,8 +51,10 @@ export function ScanCard({
       <div className="qr-frame">
         <img
           className="match-qr"
-          src={image}
-          alt="Private envelope QR code. Scan with your phone camera."
+          src={image.src}
+          width={image.displaySize}
+          height={image.displaySize}
+          alt={`Private envelope QR code for ${owner}. Scan with your phone camera.`}
         />
       </div>
     </>

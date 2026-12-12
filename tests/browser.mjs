@@ -17,6 +17,26 @@ const browser = await chromium.launch({
 const usesNightTheme = locator => locator.evaluate(el => getComputedStyle(el).colorScheme === "dark");
 const themeKey = "santa-shuffle.theme";
 
+async function decodeQrPng(page, src) {
+  const pixels = await page.evaluate(async (source) => {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.min(480, image.naturalWidth);
+    canvas.height = Math.round(canvas.width * image.naturalHeight / image.naturalWidth);
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return {
+      bytes: Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data),
+      width: canvas.width,
+      height: canvas.height,
+    };
+  }, src);
+  return jsQR(Uint8ClampedArray.from(pixels.bytes), pixels.width, pixels.height)?.data;
+}
+
 async function checkRememberedTheme() {
   const profile = await mkdtemp(join(tmpdir(), "santa-theme-"));
   const openProfile = () => chromium.launchPersistentContext(profile, {
@@ -451,6 +471,15 @@ async function runFlow(requiresPasswords, night) {
     await page.getByText("0 of 3 collected", { exact: true }).waitFor();
   }
   const links = [];
+  // Inspect the actual lettering painted into each export, including wrapped names.
+  await page.evaluate(() => {
+    window.exportLettering = [];
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (...args) {
+      window.exportLettering.push(args[0]);
+      return fillText.apply(this, args);
+    };
+  });
   for (let i = 0; i < names.length; i++) {
     await choose(i);
     const qr = page.getByRole("img", { name: /Private envelope QR/ });
@@ -478,38 +507,29 @@ async function runFlow(requiresPasswords, night) {
     assert.equal(await page.locator(".recipient,#unlock").count(), 0);
     // Decode the rendered QR so theme colors, overlays, and sizing are exercised.
     const screenshot = await qr.screenshot();
-    const pixels = await page.evaluate(async (png) => {
-      const image = new Image();
-      image.src = "data:image/png;base64," + png;
-      await image.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return {
-        bytes: Array.from(
-          ctx.getImageData(0, 0, canvas.width, canvas.height).data,
-        ),
-        width: canvas.width,
-        height: canvas.height,
-      };
-    }, screenshot.toString("base64"));
-    const decoded = jsQR(
-      Uint8ClampedArray.from(pixels.bytes),
-      pixels.width,
-      pixels.height,
-    );
+    const decoded = await decodeQrPng(page, "data:image/png;base64," + screenshot.toString("base64"));
     assert.ok(
       decoded &&
         (requiresPasswords ? [2, 3] : [4]).some((v) =>
-          decoded.data.startsWith(url + "#envelope=v" + v + "."),
+          decoded.startsWith(url + "#envelope=v" + v + "."),
         ),
     );
+    const exported = await qr.evaluate(img => ({
+      src: img.currentSrc,
+      hasHeader: img.naturalHeight > img.naturalWidth,
+      displaysSquare: img.clientWidth === img.clientHeight,
+    }));
+    assert.ok(exported.hasHeader && exported.displaysSquare);
+    assert.match(exported.src, /^data:image\/png;base64,/);
+    assert.equal(await decodeQrPng(page, exported.src), decoded);
+    const lettering = await page.evaluate(() => window.exportLettering.splice(0));
+    assert.ok(lettering.includes("Santa Shuffle"));
+    const caption = lettering.indexOf("SECRET SANTA ENVELOPE FOR");
+    assert.ok(caption >= 0);
+    assert.equal(lettering.slice(caption + 1).join("").replaceAll(" ", ""), names[i].replaceAll(" ", ""));
     for (const hint of hints.filter(Boolean))
       assert.ok(!snapshot.includes(hint));
-    links.push(decoded.data);
+    links.push(decoded);
     if (i === 0) await page.keyboard.press("Escape");
     else if (i === 1)
       await page.evaluate(() => window.dispatchEvent(new Event("blur")));
