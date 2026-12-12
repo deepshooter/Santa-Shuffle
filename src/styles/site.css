@@ -1179,11 +1179,27 @@ dialog {
 dialog::backdrop {
   background: #17332ab8;
 }
-dialog li + li {
-  margin-top: 10px;
+dialog:has(.play-steps) {
+  width: min(550px, 94vw);
+  padding: clamp(18px, 4vw, 30px);
 }
-dialog ol {
-  padding-left: 21px;
+.play-intro { margin: -8px 0 16px; }
+.play-steps {
+  padding-inline-start: 1.6rem;
+  margin: 0;
+}
+.play-steps li { padding-inline-start: 4px; }
+.play-steps li + li { margin-top: 12px; }
+.play-steps li::marker { color: var(--accent); font-weight: 700; }
+.play-steps h3 { margin: 0; font-size: 1rem; }
+.play-steps p, .play-reminder { font-size: 0.9375rem; line-height: 1.45; }
+.play-steps p { margin: 3px 0 0; }
+.play-steps strong, .play-reminder strong { color: var(--ink); }
+.play-reminder {
+  margin: 16px 0;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, var(--paper));
 }
 .actions {
   justify-content: space-between;

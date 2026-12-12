@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import jsQR from "jsqr";
 import { chromium } from "playwright-core";
 
@@ -12,6 +15,48 @@ const browser = await chromium.launch({
 });
 
 const usesNightTheme = locator => locator.evaluate(el => getComputedStyle(el).colorScheme === "dark");
+const themeKey = "santa-shuffle.theme";
+
+async function checkRememberedTheme() {
+  const profile = await mkdtemp(join(tmpdir(), "santa-theme-"));
+  const openProfile = () => chromium.launchPersistentContext(profile, {
+    channel: process.env.CHROME_CHANNEL || "chrome", headless: true, colorScheme: "dark",
+  });
+  async function select(page, name) {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("radio", { name, exact: true }).check();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+  }
+  let context;
+  try {
+    context = await openProfile();
+    const first = await context.newPage();
+    await first.goto(url);
+    assert.equal(await usesNightTheme(first.locator(".register")), false);
+    assert.equal(await first.evaluate(() => localStorage.length), 0);
+    await select(first, "Night");
+    await first.reload();
+    assert.ok(await usesNightTheme(first.locator(".register")));
+    await context.close();
+
+    context = await openProfile();
+    const reopened = await context.newPage();
+    await reopened.goto(url);
+    assert.ok(await usesNightTheme(reopened.locator(".register")));
+    const tab = await context.newPage();
+    await tab.goto(url);
+    assert.ok(await usesNightTheme(tab.locator(".register")));
+    await select(tab, "Day");
+    await reopened.waitForFunction(() => document.documentElement.dataset.theme === "day");
+    await tab.reload();
+    assert.equal(await usesNightTheme(tab.locator(".register")), false);
+    assert.deepEqual(await tab.evaluate(() => Object.entries(localStorage)), [[themeKey, "day"]]);
+  } finally {
+    await context?.close();
+    await rm(profile, { recursive: true, force: true });
+  }
+  console.log("Passed first visit, remembered Night after browser restart, and switch back to Day across tabs and reload.");
+}
 
 // Observe the native playback calls and decoded samples in the test profile only.
 function observeSound() {
@@ -106,9 +151,16 @@ async function runFlow(requiresPasswords, night) {
       (e) => e === document.activeElement && e.matches(":focus-visible"),
     ),
   );
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.keyboard.press("Enter");
-  await page.getByRole("dialog").waitFor();
+  const guide = page.getByRole("dialog", { name: "How to play" });
+  await guide.waitFor();
+  assert.equal(await guide.getByRole("listitem").count(), 4);
+  assert.ok(await guide.getByRole("heading", { name: "How to play" }).evaluate(el => el === document.activeElement));
+  assert.ok(await guide.evaluate(el => el.scrollTop === 0 && el.scrollWidth <= el.clientWidth));
+  assert.ok(await guide.getByText(/before anyone joins/).isVisible());
   await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1366, height: 768 });
   assert.ok(
     await button("How to play").evaluate((e) => e === document.activeElement),
   );
@@ -387,6 +439,12 @@ async function runFlow(requiresPasswords, night) {
     await control.click();
     await page.getByRole("dialog").waitFor();
     assert.equal(await page.locator(".match-qr").count(), 0);
+    if (await guide.isVisible()) {
+      assert.equal(await usesNightTheme(guide), night);
+      assert.equal(await guide.getByText(/before anyone joins/).count(), 0);
+      assert.equal(await guide.getByText(/enter the password you chose/).count(), requiresPasswords ? 1 : 0);
+      assert.equal(await guide.getByText(/Anyone with this link can reveal your match/).count(), requiresPasswords ? 0 : 1);
+    }
     await page.keyboard.press("Escape");
     await page.getByRole("heading", { name: "Choose your name" }).waitFor();
     assert.ok(await control.evaluate(el => el === document.activeElement));
@@ -497,14 +555,14 @@ async function runFlow(requiresPasswords, night) {
   );
   assert.deepEqual(
     await page.evaluate(async () => [
-      localStorage.length,
+      Object.entries(localStorage),
       sessionStorage.length,
       document.cookie,
       (await indexedDB.databases()).length,
       (await caches.keys()).length,
       (await navigator.serviceWorker.getRegistrations()).length,
     ]),
-    [0, 0, "", 0, 0, 0],
+    [[[themeKey, night ? "night" : "day"]], 0, "", 0, 0, 0],
   );
   assert.deepEqual(logs, []);
   assert.deepEqual(faults, []);
@@ -636,7 +694,8 @@ async function runFlow(requiresPasswords, night) {
     if (i === 0) assert.ok(await reveal.evaluate(el => el === document.activeElement));
     assert.equal(await phone.locator(".recipient,.gift-note").count(), 0);
     await phone.reload();
-    assert.equal(await usesNightTheme(phone.locator(".phone-card")), false);
+    // The second envelope switched to the other theme in its privacy check.
+    assert.equal(await usesNightTheme(phone.locator(".phone-card")), i === 1 ? !night : night);
     await phone.evaluate(() => Object.defineProperty(navigator, "share", {
       configurable: true,
       value: async data => {
@@ -664,11 +723,11 @@ async function runFlow(requiresPasswords, night) {
   );
   assert.deepEqual(
     await phone.evaluate(() => [
-      localStorage.length,
+      Object.entries(localStorage),
       sessionStorage.length,
       document.cookie,
     ]),
-    [0, 0, ""],
+    [[[themeKey, night ? "night" : "day"]], 0, ""],
   );
   await phone.goto(url);
   await phone.getByRole("button", { name: "Settings", exact: true }).tap();
@@ -703,7 +762,7 @@ async function runFlow(requiresPasswords, night) {
   await join(page, "Holly", 0, false);
   await page.reload();
   assert.equal(await page.locator(".count").textContent(), "0 joined");
-  assert.equal(await usesNightTheme(page.locator(".register")), false);
+  assert.equal(await usesNightTheme(page.locator(".register")), night);
   await join(page, "Holly", 0, false);
   await page.goto("about:blank");
   await page.evaluate(() => history.back());
@@ -808,6 +867,7 @@ async function checkGiftHintPeek() {
   await page.close();
 }
 try {
+  await checkRememberedTheme();
   await checkGiftHintPeek();
   for (const night of [false, true]) {
     await runFlow(false, night);

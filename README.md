@@ -28,7 +28,7 @@ npm run preview
 
 **Settings → Sound effects** controls the current tab on the laptop or phone. Sound starts on each time the page loads and can be changed throughout the draw. Reduced-motion mode uses a short paper sound for the shuffle.
 
-**Settings → Appearance** switches the whole app between Day and evergreen Night. Each new page load starts in Day. The choice stays in memory as you move through the draw or open envelopes in the same page. Each phone can choose its own appearance.
+**Settings → Appearance** switches the whole app between Day and evergreen Night. Your first visit starts in Day. The browser remembers your last selection when you refresh or reopen the app, including saved envelope links. Each browser can choose its own appearance.
 
 ## QR links and privacy
 
@@ -37,7 +37,7 @@ npm run preview
 - **Link-only envelopes (version 4)** carry a fresh random 256-bit AES-GCM key, IV and ciphertext together in the fragment. Possession of the complete link grants access to that envelope. Each match has an independent key.
 - **Password-protected envelopes** use a P-256 ECDH key pair generated at registration. PBKDF2-HMAC-SHA256 (600,000 iterations and an independent 16-byte salt) derives an AES-256-GCM wrapping key from each password. At draw time, ephemeral ECDH and HKDF-SHA256 derive the key that encrypts the recipient and optional hint. Version 2 carries a name, version 3 adds a hint. Previously saved versions 1–3 still require their original passwords.
 - Both modes use the same rejection-sampled Fisher–Yates derangement and commit every envelope together. Gift hints can contain up to 100 characters.
-- The app uses no database, external QR service, analytics or application storage. The public roster only records whether someone marked their code collected. Someone controlling the laptop or browser could inspect the draw, and someone holding a link can try guessing its password offline. Use a trusted device and a strong phrase. Clearing fields and releasing references are best-effort cleanup.
+- The app saves only your appearance choice (`day` or `night`) in local storage. The laptop keeps the draw and its password setting in memory. The app uses no database, external QR service or analytics. The public roster records whether someone marked their code collected. Someone controlling the laptop or browser could inspect the draw, and someone holding a link can try guessing its password offline. Use a trusted device and a strong phrase. Clearing fields and releasing references are best-effort cleanup.
 
 ## Source layout
 

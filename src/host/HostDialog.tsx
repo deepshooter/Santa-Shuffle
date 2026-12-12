@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Participant } from "../game/session";
+import { maxParticipants, minParticipants, type Participant } from "../game/session";
 import { Modal } from "../shared/Modal";
 import { SettingsDialog, SettingSwitch } from "../shared/SettingsDialog";
 
@@ -58,24 +58,39 @@ export function HostDialog({
   }
   if (dialog.kind === "guide") {
     return (
-      <Modal title="How to play" close={close}>
-        <ol>
+      <Modal title="How to play" close={close} focusTitle>
+        <p className="play-intro">
+          Gather {minParticipants}–{maxParticipants} people around one laptop. Everyone gives one gift
+          and receives one. Nobody draws their own name.
+        </p>
+        <ol className="play-steps">
           <li>
-            <strong>Join privately.</strong> Each of the 3–50 players adds
-            their name and an optional gift hint. To require a personal
-            envelope password for everyone, open Settings before the first
-            person joins.
+            <h3>Join on the laptop</h3>
+            {canChangePasswords && !requiresPasswords && (
+              <p>Want passwords? Turn them on in <strong>Settings</strong> before anyone joins.</p>
+            )}
+            <p>Enter your name and, if you like, a hint about a gift you’d enjoy.
+              {requiresPasswords && " Choose your own envelope password."} Select <strong>Join the draw</strong> and pass the laptop.</p>
           </li>
           <li>
-            <strong>Draw once.</strong> Check the participant list, then
-            lock it and prepare the envelopes.
+            <h3>Draw once for the group</h3>
+            <p>Check that everyone is listed. One person selects <strong>Draw names</strong> and
+              confirms. This locks the list and makes the matches.</p>
           </li>
           <li>
-            <strong>Take turns.</strong> Choose your name and scan your QR
-            code. Save the link on your phone and tap Reveal my match.
-            Enter your password if the session requires one.
+            <h3>Collect your own QR code</h3>
+            <p>Choose your name on the laptop. Scan your code with your phone camera and bookmark the
+              link, or photograph the code. Select <strong>Done &amp; pass the laptop</strong>.</p>
+          </li>
+          <li>
+            <h3>Open your envelope on your phone</h3>
+            <p>{requiresPasswords ? "Open your link and enter the password you chose. " : "Open your link. "}
+              Tap <strong>Reveal my match</strong> to see who you’re buying for and any hint they left.
+              {!requiresPasswords && " Anyone with this link can reveal your match, so keep it private."}</p>
           </li>
         </ol>
+        <p className="play-reminder"><strong>Keep the laptop tab open</strong> until everyone has saved
+          their link or QR code. Refreshing clears the draw. Saved links still work after the session ends.</p>
         <button className="primary" onClick={close}>
           Got it
         </button>
