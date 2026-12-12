@@ -33,6 +33,7 @@ export function RegistrationPanel({
   requiresPasswords, busy, full, passwordRevision, error, clearError, notice, formRef, onSubmit,
 }: Props) {
   const [visibleField, setVisibleField] = useState<"giftHint" | "password" | null>(null);
+  const disabled = busy || full;
   useLayoutEffect(() => {
     if (visibleField !== "giftHint") return;
     const timeout = window.setTimeout(() => setVisibleField(null), giftHintPeekMs);
@@ -102,7 +103,7 @@ export function RegistrationPanel({
               id="name"
               name="participantName"
               required
-              disabled={busy}
+              disabled={disabled}
               placeholder="Enter your name"
               autoComplete="off"
               {...fieldAttributes(error, "participantName")}
@@ -117,7 +118,7 @@ export function RegistrationPanel({
               subject="gift hint"
               visible={visibleField === "giftHint"}
               onVisibilityChange={show => setVisibleField(show ? "giftHint" : null)}
-              disabled={busy}
+              disabled={disabled}
               placeholder="A chessboard or a mystery novel"
               {...fieldAttributes(error, "giftHint", "gift-hint-help")}
             />
@@ -140,7 +141,7 @@ export function RegistrationPanel({
                   visible={visibleField === "password"}
                   onVisibilityChange={show => setVisibleField(show ? "password" : null)}
                   required
-                  disabled={busy}
+                  disabled={disabled}
                   placeholder="Enter your envelope password"
                   {...fieldAttributes(error, "password", "helper")}
                 />
@@ -155,7 +156,7 @@ export function RegistrationPanel({
                   type="password"
                   required
                   autoComplete="off"
-                  disabled={busy}
+                  disabled={disabled}
                   placeholder="Enter it once more"
                   {...fieldAttributes(error, "confirm")}
                 />
@@ -176,8 +177,8 @@ export function RegistrationPanel({
               {error.message}
             </p>
           )}
-          <button className="primary" disabled={busy || full}>
-            {busy ? "Preparing your entry…" : "Join the draw"}
+          <button className="primary" disabled={disabled}>
+            {full ? "All places filled" : busy ? "Preparing your entry…" : "Join the draw"}
             <Icon name="arrow" size={18} />
           </button>
         </form>

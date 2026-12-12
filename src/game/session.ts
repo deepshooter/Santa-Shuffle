@@ -22,18 +22,16 @@ export class RegistrationError extends Error {
   }
 }
 
+export function participantNameKey(raw: string) {
+  return raw.normalize("NFKC").trim().replace(/\s+/gu, " ")
+    .toUpperCase().toLowerCase().normalize("NFKC");
+}
+
 export function cleanName(raw: string) {
   const name = raw.trim().replace(/\s+/gu, " ");
   if (!name || [...name].length > 60)
     throw new RegistrationError("Use a name between 1 and 60 characters.", "participantName");
-  return {
-    name,
-    nameKey: name
-      .normalize("NFKC")
-      .toUpperCase()
-      .toLowerCase()
-      .normalize("NFKC"),
-  };
+  return { name, nameKey: participantNameKey(name) };
 }
 export class Session {
   #phase: Phase = "setup";

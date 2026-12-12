@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Participant } from "../game/session";
+import { participantNameKey, type Participant } from "../game/session";
 import robin from "../assets/post-robin.svg?inline";
 import { Icon } from "../shared/Icon";
 import { ScanCard } from "./ScanCard";
@@ -11,8 +11,6 @@ const initials = (name: string) =>
     .map((s) => [...s][0])
     .join("")
     .toUpperCase();
-
-const searchKey = (text: string) => text.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
 
 type Props = {
   roster: readonly Participant[];
@@ -54,9 +52,9 @@ export function Handoff({ roster, collectedCount, selected, envelope, choose, ba
     );
   }
   const complete = collectedCount === roster.length;
-  const needle = searchKey(query);
+  const needle = participantNameKey(query);
   const choices = roster.map((person, index) => ({ person, index }))
-    .filter(({ person }) => !needle || searchKey(person.name).includes(needle));
+    .filter(({ person }) => !needle || participantNameKey(person.name).includes(needle));
   return (
     <section className="card center handoff-card">
       <div className="courier-vignette" aria-hidden="true">

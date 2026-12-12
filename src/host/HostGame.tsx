@@ -26,6 +26,7 @@ export function HostGame() {
   const [notice, setNotice] = useState<ReactNode>("");
   const [passwordRevision, setPasswordRevision] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const drawButton = useRef<HTMLButtonElement>(null);
   const phase = shuffling ? "drawing" : session.phase;
   const registering = phase === "setup" || phase === "joining";
   const activeStep = registering ? 0 : phase === "drawing" ? 1 : 2;
@@ -109,18 +110,20 @@ export function HostGame() {
     try {
       const name = await pending;
       if (generation !== game.generation || !name) return;
+      const full = game.getSnapshot().roster.length >= maxParticipants;
       playJoined();
       flushSync(() => {
         form.reset();
         setNotice(
           <>
-            You’re in, <bdi className="participant-name">{name}</bdi>. Please
-            pass the laptop.
+            You’re in, <bdi className="participant-name">{name}</bdi>.{" "}
+            {full ? "The list is full. You can draw names now." : "Please pass the laptop."}
           </>,
         );
       });
       if (document.hasFocus() && !document.querySelector("dialog[open]")) {
-        form.querySelector<HTMLInputElement>("#name")?.focus();
+        const next = full ? drawButton.current : form.querySelector<HTMLInputElement>("#name");
+        next?.focus();
       }
     } catch (error) {
       if (generation === game.generation) {
@@ -196,6 +199,7 @@ export function HostGame() {
             />
             <OrnamentRoster
               people={roster}
+              drawButton={drawButton}
               busy={phase === "joining"}
               draw={() => setDialog({ kind: "draw" })}
               requestRemove={(person) => setDialog({ kind: "remove", person })}

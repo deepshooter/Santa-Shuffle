@@ -1,9 +1,11 @@
+import type { RefObject } from "react";
 import { maxParticipants, minParticipants, type Participant } from "../game/session";
 import { Icon } from "../shared/Icon";
 import { soundEffects } from "../sound/effects";
 
 type Props = {
   people: readonly Participant[];
+  drawButton: RefObject<HTMLButtonElement | null>;
   busy: boolean;
   draw: () => void;
   requestRemove: (person: Participant) => void;
@@ -25,7 +27,7 @@ function nudge(target: HTMLElement, clientX?: number) {
   );
 }
 
-export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
+export function OrnamentRoster({ people, drawButton, busy, draw, requestRemove }: Props) {
   const needed = Math.max(0, minParticipants - people.length);
   let drawHelp = "Ready when everyone has joined.";
   if (needed > 0) drawHelp = `Add ${needed} more ${needed === 1 ? "person" : "people"} to draw names.`;
@@ -41,6 +43,7 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
         <p id="draw-help">{drawHelp}</p>
         <button
           className="draw"
+          ref={drawButton}
           aria-describedby="draw-help"
           disabled={people.length < minParticipants || busy}
           onClick={draw}

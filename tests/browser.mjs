@@ -804,7 +804,7 @@ async function runFlow(requiresPasswords, night) {
 }
 async function checkNameSearch() {
   const page = await browser.newPage({viewport: { width: 320, height: 740 }, reducedMotion: "reduce"});
-  const names = ["Holly", "Mira", "Éva Patel", "Noel", "Ivy", "Robin", "雪", "Holly May", "Ravi", "Nina", "Sam", "Luca"];
+  const names = ["Holly", "Mira", "Éva Patel", "Noel", "Ivy", "Robin", "雪", "Holly May", "Ravi", "Nina", "Sam", "Straße"];
   const search = page.getByRole("searchbox", {name: "Find your name"});
   for (const groupSize of [11, 12]) {
     await page.goto(url);
@@ -834,6 +834,8 @@ async function checkNameSearch() {
   await page.getByRole("button", {name: "Clear name search"}).click();
   assert.ok(await search.evaluate(el => el === document.activeElement));
   assert.equal(await page.locator(".choices button").count(), 12);
+  await search.fill("STRASSE");
+  assert.deepEqual(await page.locator(".choice-label strong").allTextContents(), ["Straße"]);
   await search.fill("E\u0301VA   pat");
   await page.getByRole("button", {name: "Éva Patel", exact: true}).click();
   await page.getByRole("button", {name: "Done & pass the laptop"}).click();
@@ -842,6 +844,91 @@ async function checkNameSearch() {
   await page.getByText("1 of 12 collected", {exact: true}).waitFor();
   await page.close();
 }
+async function checkFullRegistration() {
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const button = name => page.getByRole("button", { name, exact: true });
+  await page.goto(url);
+  await button("Settings").click();
+  await page.getByRole("switch", { name: "Require envelope passwords" }).check();
+  await button("Done").click();
+  async function join(name) {
+    await page.locator("#name").fill(name);
+    await page.locator("#password").fill("frost");
+    await page.locator("#confirm").fill("frost");
+    await page.locator("#confirm").press("Enter");
+    await button("Delete " + name).waitFor();
+  }
+  for (let i = 1; i <= 50; i++) await join("Guest " + i);
+  const form = page.locator(".register form");
+  assert.equal(await form.locator(":enabled").count(), 0);
+  assert.ok(await button("Draw names").evaluate(el => el === document.activeElement));
+  await button("Delete Guest 50").click();
+  await button("Delete participant").click();
+  assert.equal(await form.locator(":disabled").count(), 0);
+  await join("Replacement");
+  assert.equal(await page.locator(".count").textContent(), "50 joined");
+  await page.close();
+  console.log("Passed full roster, keyboard focus, and registration after a removal.");
+}
+
+async function checkQrRecovery() {
+  const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+  const reader = await browser.newPage();
+  const names = ["Mira & Jo", "Robin", "Éva"];
+  const button = name => page.getByRole("button", { name, exact: true });
+  await page.goto(url);
+  for (const name of names) {
+    await page.locator("#name").fill(name);
+    await page.locator("#name").press("Enter");
+  }
+  await button("Draw names").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Draw names" }).click();
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.toDataURL = () => { throw new DOMException("Unavailable", "SecurityError"); };
+  });
+  const qr = page.locator("img.match-qr");
+  const links = [];
+  for (const owner of names.slice(0, 2)) {
+    await button(owner).click();
+    const src = await qr.getAttribute("src");
+    assert.match(src, /^data:image\/svg\+xml/);
+    const labels = await reader.evaluate(src => {
+      const xml = new DOMParser().parseFromString(decodeURIComponent(src.slice(src.indexOf(",") + 1)), "image/svg+xml");
+      return Array.from(xml.querySelectorAll("text"), label => label.textContent);
+    }, src);
+    assert.deepEqual(labels, ["Santa Shuffle", "SECRET SANTA ENVELOPE FOR", owner]);
+    const link = await decodeQrPng(reader, src);
+    assert.ok(link?.startsWith(url + "#envelope="));
+    const screenshot = await qr.screenshot();
+    assert.equal(await decodeQrPng(reader, "data:image/png;base64," + screenshot.toString("base64")), link);
+    links.push(link);
+    await button("Done & pass the laptop").click();
+    await page.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  }
+  // The preview serves the same app at this address, with its usual relative assets.
+  await page.evaluate(() => history.replaceState(null, "", new URL("winter".repeat(410), location.href)));
+  await button(names[2]).click();
+  assert.equal(await qr.count(), 0);
+  const link = await page.getByRole("link", { name: "Open my envelope in a new tab" }).getAttribute("href");
+  assert.equal(link.split("#")[0], page.url());
+  links.push(link);
+  await button("Done & pass the laptop").click();
+  await page.getByRole("heading", { name: "All envelopes collected" }).waitFor();
+  await page.close();
+  const recipients = [];
+  for (const [i, saved] of links.entries()) {
+    await reader.goto(saved);
+    await reader.getByRole("heading", { name: "An envelope for " + names[i] }).waitFor();
+    await reader.getByRole("button", { name: "Reveal my match" }).click();
+    const match = await reader.locator(".recipient").textContent();
+    assert.notEqual(match, names[i]);
+    recipients.push(match);
+  }
+  assert.deepEqual(new Set(recipients), new Set(names));
+  await reader.close();
+  console.log("Passed labelled QR exports with restricted canvas and collection by link beyond QR capacity.");
+}
+
 async function checkGiftHintPeek() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
@@ -894,6 +981,8 @@ try {
     await runFlow(true, night);
   }
   await checkNameSearch();
+  await checkFullRegistration();
+  await checkQrRecovery();
 } finally {
   await browser.close();
 }

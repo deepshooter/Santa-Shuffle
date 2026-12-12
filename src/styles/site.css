@@ -1440,6 +1440,23 @@ dialog:has(.play-steps) {
 .scan-card .scan-copy p {
   color: var(--muted);
 }
+.envelope-link {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 16px;
+  padding: 10px 0;
+  color: var(--accent);
+  text-underline-offset: 3px;
+  order: 2;
+}
+.scan-card:has(.envelope-link) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 620px;
+  text-align: center;
+}
+.scan-card:has(.envelope-link) .courier-vignette { margin-inline: auto; }
 .scan-copy .scan-back {
   min-height: 44px;
   padding: 6px 10px;
