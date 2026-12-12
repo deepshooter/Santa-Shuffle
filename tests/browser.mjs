@@ -46,6 +46,19 @@ async function runFlow(requiresPasswords) {
   page.on("console", (m) => logs.push(m.text()));
   await page.goto(url, { waitUntil: "networkidle" });
   const button = (name) => page.getByRole("button", { name, exact: true });
+  for (const [selector, pseudo, animation] of [
+    [".ornaments .round-bauble", null, "ornament-sway"],
+    [".ornaments .drop-bauble", null, "ornament-sway"],
+    [".village-snow", "::before", "village-flurry"],
+    [".village-snow", "::after", "village-flurry"],
+  ]) {
+    const [name, iterations] = await page.locator(selector).evaluate((el, part) => {
+      const style = getComputedStyle(el, part);
+      return [style.animationName, style.animationIterationCount];
+    }, pseudo);
+    assert.equal(name, fullMotion ? animation : "none");
+    if (fullMotion) assert.equal(iterations, "infinite");
+  }
   assert.ok(await button("Draw names").isDisabled());
   for (const [width, height] of [
     [1440, 900],
@@ -191,9 +204,11 @@ async function runFlow(requiresPasswords) {
     assert.equal(await hint.inputValue(), "");
     assert.equal(await hint.getAttribute("type"), "password");
   }
+  const snowfall = await page.locator(".village-snow").elementHandle();
   const start = performance.now();
   for (const [i, name] of names.entries()) {
     await join(page, name, i);
+    assert.ok(await snowfall.evaluate(el => el.isConnected), "Joining should keep the snowfall running");
     if (i === 0) {
       if (requiresPasswords) await page.waitForFunction(() => window.playedSounds.some(c => c.offset >= 6.5 && c.peak > .03));
       await settings.click();
@@ -235,6 +250,10 @@ async function runFlow(requiresPasswords) {
     return before;
   }
   const ornament = page.locator(".ornament-slot").first();
+  assert.equal(
+    await ornament.locator(".bauble-face").evaluate(el => getComputedStyle(el, "::after").animationName),
+    fullMotion ? "bauble-glint" : "none",
+  );
   await ornament.locator(".bauble-name").hover();
   await ornament.locator(".bauble-name").press("Enter");
   assert.equal(

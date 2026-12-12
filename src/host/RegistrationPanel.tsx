@@ -2,7 +2,7 @@ import { useLayoutEffect, useState, type FormEventHandler, type ReactNode, type 
 import type { RegistrationError, RegistrationField } from "../game/session";
 import { Icon } from "../shared/Icon";
 import { MaskedInput } from "../shared/MaskedInput";
-import ornaments from "../assets/ornaments.svg?inline";
+import { HangingOrnaments } from "./HangingOrnaments";
 import robin from "../assets/post-robin.svg?inline";
 import winter from "../assets/winter.svg?inline";
 import gifts from "../assets/gifts.svg?inline";
@@ -55,7 +55,7 @@ export function RegistrationPanel({
   return (
     <div className="columns">
       <section className="hero">
-        <img className="ornaments" src={ornaments} alt="" />
+        <HangingOrnaments />
         <div className="hero-copy">
           <div className="postline">
             <span>✦</span> THE SECRET SANTA DRAW <span>✦</span>
@@ -72,6 +72,7 @@ export function RegistrationPanel({
         </div>
         <div className="landscape" aria-hidden="true">
           <img className="winter" src={winter} alt="" />
+          <span className="village-snow" />
           <div className="parcel-illustration">
             <img className="gifts" src={gifts} alt="" />
             <img className="hero-robin" src={robin} alt="" />

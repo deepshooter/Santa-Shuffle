@@ -256,6 +256,78 @@ main {
   height: 100%;
   object-fit: fill;
 }
+.village-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ornaments .round-bauble {
+    transform-origin: 32px 0;
+    --angle: 5deg;
+    animation: ornament-sway 2.2s ease-in-out -1s infinite alternate;
+  }
+  .ornaments .drop-bauble {
+    transform-origin: 73px 0;
+    --angle: -4deg;
+    animation: ornament-sway 2.8s ease-in-out -.4s infinite alternate;
+  }
+  .village-snow::before,
+  .village-snow::after {
+    content: "";
+    position: absolute;
+    --tile-height: 72px;
+    --drift: -8px;
+    inset: calc(-1 * var(--tile-height)) -20px 0;
+    opacity: .58;
+    background-image:
+      radial-gradient(circle at 11% 32%, currentColor 1px, transparent 1.6px),
+      radial-gradient(circle at 37% 75%, currentColor 1.4px, transparent 2px),
+      radial-gradient(circle at 79% 16%, currentColor 1px, transparent 1.6px),
+      radial-gradient(circle at 91% 64%, currentColor .8px, transparent 1.4px);
+    background-size: 87px var(--tile-height);
+    color: #fff3d9;
+    animation: village-flurry 5s linear infinite;
+  }
+  .village-snow::after {
+    color: #fffaf0;
+    --tile-height: 93px;
+    --drift: 10px;
+    opacity: .72;
+    background-position: 34px 19px;
+    background-size: 155px var(--tile-height);
+    animation-duration: 4s;
+    animation-delay: -1.6s;
+  }
+  .ornament-rail .bauble-face::after {
+    content: "";
+    position: absolute;
+    inset: 16% auto auto 19%;
+    width: 13px;
+    height: 13px;
+    background: #fffced;
+    clip-path: polygon(50% 0, 59% 40%, 100% 50%, 59% 59%, 50% 100%, 40% 59%, 0 50%, 40% 40%);
+    opacity: 0;
+    pointer-events: none;
+    animation: bauble-glint .85s ease-out .12s;
+  }
+}
+@keyframes ornament-sway {
+  from { transform: rotate(var(--angle)); }
+  to { transform: rotate(calc(-1 * var(--angle))); }
+}
+/* Falling exactly one background tile makes each layer meet its starting pattern. */
+@keyframes village-flurry {
+  from { transform: translate(0, 0); }
+  50% { transform: translate(var(--drift), calc(var(--tile-height) / 2)); }
+  to { transform: translate(0, var(--tile-height)); }
+}
+@keyframes bauble-glint {
+  0% { opacity: 0; transform: scale(.3); }
+  38% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: translate(4px, -2px) scale(.45); }
+}
 .parcel-illustration {
   position: absolute;
   width: min(75%, 390px);
