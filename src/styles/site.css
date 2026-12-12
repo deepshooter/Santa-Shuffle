@@ -549,9 +549,21 @@ dialog h2 {
 }
 .ornament-slot:nth-child(even) {
   --thread: 38px;
+}
+.ornament-slot:nth-child(4n + 2) {
   --tint: #f2ded4;
   --edge: #b27e70;
   --ink: #653c38;
+}
+.ornament-slot:nth-child(4n + 3) {
+  --tint: #f7e4a1;
+  --edge: #b29a51;
+  --ink: #4e3e16;
+}
+.ornament-slot:nth-child(4n) {
+  --tint: #c9dfef;
+  --edge: #7e9eb6;
+  --ink: #213c53;
 }
 .bauble-hanger {
   position: relative;
