@@ -1,6 +1,7 @@
 import { useId, useSyncExternalStore, type ReactNode } from "react";
 import { soundEffects } from "../sound/effects";
 import { Modal } from "./Modal";
+import { AppearancePicker } from "./Appearance";
 
 export function SettingSwitch({ label, checked, disabled, change, children }: {
   label: string;
@@ -30,6 +31,7 @@ export function SettingsDialog({ children, close }: { children?: ReactNode; clos
       <SettingSwitch label="Sound effects" checked={enabled} change={soundEffects.setEnabled}>
         {children ? "Play paper shuffles and soft chimes in this tab." : "Play a soft chime when you open your envelope."}
       </SettingSwitch>
+      <AppearancePicker />
       <button className="primary" onClick={close}>Done</button>
     </Modal>
   );

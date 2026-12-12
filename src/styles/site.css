@@ -1,11 +1,12 @@
 :root {
+  color-scheme: only light;
   font:
     16px/1.5 Arial,
     Helvetica,
     sans-serif;
   color: #203c31;
   background: #f6f3eb;
-  --green: #234c3b;
+  --accent: #234c3b;
   --ink: #203c31;
   --red: #9c463a;
   --name-ink: #893a49;
@@ -157,12 +158,12 @@ main {
   background: #faf9f1;
 }
 .steps .current {
-  color: var(--green);
+  color: var(--accent);
 }
 .steps .current b {
-  background: var(--green);
+  background: var(--accent);
   color: #fff5df;
-  border-color: var(--green);
+  border-color: var(--accent);
 }
 .columns {
   display: grid;
@@ -435,7 +436,7 @@ dialog h2 {
   background: white;
 }
 .setting-row input:checked {
-  background: var(--green);
+  background: var(--accent);
 }
 .setting-row input:checked::before {
   transform: translateX(16px);
@@ -450,6 +451,42 @@ dialog h2 {
   margin: 5px 0 0;
   color: var(--muted);
   font-size: 13px;
+}
+.appearance {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.appearance legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.theme-options {
+  display: flex;
+  gap: 8px;
+}
+.theme-options label {
+  display: flex;
+  flex: 1;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.theme-options label:has(:checked) {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.theme-options input {
+  margin: 0;
+  accent-color: var(--accent);
 }
 @media (forced-colors: active) {
   .setting-row input {
@@ -525,9 +562,9 @@ dialog h2 {
 }
 .primary,
 .draw {
-  background: var(--green);
+  background: var(--accent);
   color: white;
-  border-color: var(--green);
+  border-color: var(--accent);
   padding: 12px 20px;
 }
 .primary {
@@ -553,7 +590,7 @@ dialog h2 {
   color: var(--red);
 }
 .notice {
-  color: var(--green);
+  color: var(--accent);
   background: #edf2e7;
   padding: 9px 12px;
   border-left: 2px solid #758e69;
@@ -792,7 +829,7 @@ details {
   color: var(--muted);
 }
 summary {
-  color: var(--green);
+  color: var(--accent);
   font-weight: 600;
 }
 footer details {
@@ -868,7 +905,7 @@ dialog p {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--green);
+  color: var(--accent);
 }
 .choices button > svg {
   margin-left: auto;
@@ -878,7 +915,7 @@ dialog p {
   display: flex;
   align-items: center;
   gap: 14px;
-  color: var(--green);
+  color: var(--accent);
   margin: 23px 0 12px;
   font-size: 13px;
   font-weight: 600;
@@ -893,16 +930,16 @@ dialog p {
   border-radius: 6px;
   overflow: hidden;
   background: #e8e4d7;
-  color: var(--green);
+  color: var(--accent);
 }
 .collection-progress progress::-webkit-progress-bar {
   background: #e8e4d7;
 }
 .collection-progress progress::-webkit-progress-value {
-  background: var(--green);
+  background: var(--accent);
 }
 .collection-progress progress::-moz-progress-bar {
-  background: var(--green);
+  background: var(--accent);
 }
 .handoff-card {
   background: radial-gradient(ellipse at top, #fbf2df, transparent 235px), var(--paper);
@@ -939,7 +976,7 @@ dialog p {
   padding-inline: 10px;
   border: 0;
   background: transparent;
-  color: var(--green);
+  color: var(--accent);
 }
 .search-summary {
   margin: 0 0 10px;
@@ -1389,7 +1426,7 @@ dialog ol {
   margin-inline-start: -10px;
   border-color: transparent;
   background: transparent;
-  color: var(--green);
+  color: var(--accent);
 }
 .scan-back svg {
   transform: rotate(180deg);

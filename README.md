@@ -28,6 +28,8 @@ npm run preview
 
 **Settings → Sound effects** controls the current tab on the laptop or phone. Sound starts on each time the page loads and can be changed throughout the draw. Reduced-motion mode uses a short paper sound for the shuffle.
 
+**Settings → Appearance** switches the whole app between Day and evergreen Night. Each new page load starts in Day. The choice stays in memory as you move through the draw or open envelopes in the same page. Each phone can choose its own appearance.
+
 ## QR links and privacy
 
 - Use a **phone-accessible HTTPS site** for a real gathering. A QR code generated on localhost points back to the scanning device’s localhost. The local preview is suitable for testing in another browser on the laptop. Once hosted, create the draw at the final site address.
@@ -63,7 +65,7 @@ With the preview running and Google Chrome installed, run `npm run test:browser`
 
 The core suite runs 250 draws per group size, with a separate test for every size from 3 through 15 and for the 50-player limit. Each test checks that every player gives and receives once and draws someone else. Other tests cover reciprocal pairs, rejection sampling, Unicode inputs, wrong passwords, tampered envelopes, independent keys for identical passwords, failure injection, duplicate submissions and reset during pending operations.
 
-The production Chrome test runs three-person draws in both session modes, decodes the displayed QR images, clears the laptop session and opens the saved links in a separate phone-sized browser profile. It checks the toggle lock and reset, all three assignments, optional hints, password failures, hide and reload, network requests and browser storage. It also exercises keyboard navigation and participant removal. Phone checks use touch emulation.
+The production Chrome test runs both session modes in Day and Night, decodes screenshots of the displayed QR codes, clears the laptop session and opens the saved links in a separate phone-sized browser profile. It checks appearance changes, the password toggle lock and reset, all three assignments, optional hints, password failures, hide and reload, network requests and browser storage. It also exercises keyboard navigation and participant removal. Phone checks use touch emulation.
 
 ## GitHub Pages preparation
 

@@ -1,0 +1,77 @@
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --ink: #f4efe2;
+  --muted: #b9c8be;
+  --accent: #b2c6a9;
+  --red: #ffb3a4;
+  --name-ink: #f3bfae;
+  --line: #496056;
+  --paper: #20342c;
+  --inset: #15271f;
+  --on-accent: #172b22;
+  --sage: #a2b89c;
+  --raised: #2d4639;
+  --focus: #efc88b;
+  --shadow: 0 12px 32px -18px #07100c;
+  color: var(--ink);
+  background: #101d18;
+
+  & body { background: radial-gradient(ellipse at 18% 8%, #233a31, transparent 65%), #101d18; }
+  & header {
+    background: linear-gradient(105deg, #18362c, #264437 65%, #192e26);
+    border-bottom-color: var(--line);
+  }
+  & .brandmark { background: #203c30; }
+  & .guide { border-color: #82968a; }
+  & .guide:not(:disabled):hover { background: #334f40; border-color: #c4c8ae; }
+
+  & .steps, & footer, & dialog p, & .center > p { color: var(--muted); }
+  & .steps span + span::before { background: var(--line); }
+  & .steps b { background: var(--inset); border-color: #74887a; }
+  & .steps .current b { background: var(--sage); border-color: var(--sage); color: var(--on-accent); }
+
+  & .columns, & .roster, & dialog { border-color: var(--line); box-shadow: var(--shadow); }
+  & .columns { outline-color: #627568; }
+  & .hero {
+    background:
+      radial-gradient(ellipse at 30% 100%, #3d606b, transparent 63%),
+      linear-gradient(145deg, #142238, #1d3647 72%, #233e48);
+  }
+  & .hero::after { border-color: #dfc38d59; }
+  & .hero h1 em { color: #fac7af; }
+  & .postage { background-color: #3e5543; color: #dce0bd; }
+  & .roster { background: #1b3027; }
+  & .ornament-slot { border-top-color: #94876a; }
+
+  & .field input, & .name-search { background: var(--inset); border-color: #7b9281; }
+  & input::placeholder { color: #b2c0b6; }
+  & .field input:focus { border-color: var(--accent); }
+  & .field input[aria-invalid="true"] { border-color: var(--red); background: #3c2929; }
+  & .eye, & .choices button > svg { color: var(--muted); }
+  & :is(.eye, .quiet, .scan-back, .name-search button):not(:disabled):hover { background: var(--raised); }
+  & :where(button, input, summary, .envelope-panel):focus-visible,
+  & .name-search:focus-within { outline-color: var(--focus); }
+  & .bauble-face :focus-visible { outline-color: #6b461f; }
+
+  & .primary, & .draw { background: var(--sage); border-color: var(--sage); color: var(--on-accent); }
+  & :is(.primary, .draw):not(:disabled):hover { background: #b5c8a9; border-color: #c1cdb6; }
+  & :is(.primary, .draw):disabled { background: #34453b; border-color: var(--line); color: #b4c0b6; }
+  & .notice { background: var(--raised); border-color: var(--sage); }
+  & .setting-row { background: var(--inset); }
+  & .setting-row input { background: #53685b; border-color: #8ea394; }
+  & .setting-row input:checked { background: var(--sage); }
+  & .setting-row input:checked::before { background: var(--on-accent); }
+  & dialog::backdrop { background: #08150ecc; }
+
+  & .center { border-top-color: #839576; box-shadow: var(--shadow); }
+  & .shuffle-card { background: radial-gradient(ellipse at 50% 85%, #314f40, #1c392e 65%, #152b24); }
+  /* Addresses are printed on pale paper in both themes. */
+  & .shuffle-table text { fill: #803843; }
+  & .handoff-card, & .phone-card { background: radial-gradient(ellipse at top, #314738, transparent 235px), var(--paper); }
+  & .courier-vignette::before, & .phone-vignette::before { background: radial-gradient(ellipse, #64745666, transparent 72%); }
+  & .choices button { background: linear-gradient(100deg, #2d4436, var(--paper) 75%); }
+  & .choices button:not(:disabled):hover { background: var(--raised); }
+  & .collection-progress progress, & .gift-note { background: var(--inset); }
+  & .collection-progress progress::-webkit-progress-bar { background: var(--inset); }
+  & .qr-frame { color-scheme: only light; box-shadow: 0 0 0 4px var(--inset); }
+}

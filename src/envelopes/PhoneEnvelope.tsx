@@ -118,10 +118,15 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
         );
     }
   }
+  const header = <AppHeader openSettings={() => {
+    lock();
+    setSettingsOpen(true);
+  }} />;
+  const settings = settingsOpen && <SettingsDialog close={() => setSettingsOpen(false)} />;
   if (!envelope) {
     return (
       <>
-        <AppHeader />
+        {header}
         <main>
           <section className="card center phone-card">
             <span className="seal" aria-hidden="true"><Icon name="mail" /></span>
@@ -129,15 +134,13 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
             <p>Scan the original QR code again or open the complete link you saved.</p>
           </section>
         </main>
+        {settings}
       </>
     );
   }
   return (
     <>
-      <AppHeader openSettings={() => {
-        lock();
-        setSettingsOpen(true);
-      }} />
+      {header}
       <main>
         <section className="card center phone-card">
           <div className="phone-vignette" aria-hidden="true">
@@ -228,7 +231,7 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
           </div>
         </section>
       </main>
-      {settingsOpen && <SettingsDialog close={() => setSettingsOpen(false)} />}
+      {settings}
     </>
   );
 }

@@ -11,6 +11,8 @@ const browser = await chromium.launch({
   ignoreDefaultArgs: ["--disable-back-forward-cache"],
 });
 
+const usesNightTheme = locator => locator.evaluate(el => getComputedStyle(el).colorScheme === "dark");
+
 // Observe the native playback calls and decoded samples in the test profile only.
 function observeSound() {
   window.playedSounds = [];
@@ -28,9 +30,11 @@ function observeSound() {
     this.addEventListener("ended", () => { cue.ended = true; });
   };
 }
-async function runFlow(requiresPasswords) {
+async function runFlow(requiresPasswords, night) {
+  const colorScheme = requiresPasswords ? "dark" : "light";
   const context = await browser.newContext({
     viewport: { width: 1366, height: 768 },
+    colorScheme,
     reducedMotion,
   });
   await context.addInitScript(observeSound);
@@ -45,6 +49,12 @@ async function runFlow(requiresPasswords) {
   page.on("pageerror", (e) => faults.push(e.message));
   page.on("console", (m) => logs.push(m.text()));
   await page.goto(url, { waitUntil: "networkidle" });
+  const homeSurface = () => page.locator(".register").evaluate(el => getComputedStyle(el).backgroundColor);
+  const initialSurface = await homeSurface();
+  assert.equal(await usesNightTheme(page.locator(".register")), false);
+  await page.emulateMedia({ colorScheme: requiresPasswords ? "light" : "dark" });
+  assert.equal(await homeSurface(), initialSurface);
+  await page.emulateMedia({ colorScheme });
   const button = (name) => page.getByRole("button", { name, exact: true });
   for (const [selector, pseudo, animation] of [
     [".ornaments .round-bauble", null, "ornament-sway"],
@@ -116,6 +126,7 @@ async function runFlow(requiresPasswords) {
   assert.ok(await settings.evaluate((el) => el === document.activeElement));
   await page.keyboard.press("Enter");
   await settingsDialog.waitFor();
+  assert.equal(await usesNightTheme(settingsDialog), false);
   assert.equal(await toggle.isChecked(), false);
   assert.ok(await soundToggle.isChecked());
   assert.equal(await page.evaluate(() => window.playedSounds.length), 0);
@@ -126,6 +137,19 @@ async function runFlow(requiresPasswords) {
     await toggle.uncheck();
     await soundToggle.uncheck();
   }
+  const dayOption = settingsDialog.getByRole("radio", { name: "Day" });
+  const nightOption = settingsDialog.getByRole("radio", { name: "Night" });
+  assert.ok(await dayOption.isChecked());
+  await dayOption.focus();
+  await dayOption.press("ArrowRight");
+  assert.ok(await nightOption.isChecked());
+  assert.ok(await usesNightTheme(settingsDialog));
+  assert.notEqual(await homeSurface(), initialSurface);
+  if (!night) await dayOption.check();
+  const selectedSurface = await homeSurface();
+  await page.emulateMedia({ colorScheme: colorScheme === "dark" ? "light" : "dark" });
+  assert.equal(await homeSurface(), selectedSurface);
+  assert.equal(await usesNightTheme(settingsDialog), night);
   await page.keyboard.press("Escape");
   assert.ok(await settings.evaluate((el) => el === document.activeElement));
   const hint = page.getByLabel("Gift hint (optional)", { exact: true });
@@ -213,6 +237,9 @@ async function runFlow(requiresPasswords) {
       if (requiresPasswords) await page.waitForFunction(() => window.playedSounds.some(c => c.offset >= 6.5 && c.peak > .03));
       await settings.click();
       assert.ok(await toggle.isDisabled());
+      await (night ? dayOption : nightOption).check();
+      await (night ? nightOption : dayOption).check();
+      assert.equal(await page.locator(".count").textContent(), "1 joined");
       assert.ok(await soundToggle.isEnabled());
       assert.equal(await soundToggle.isChecked(), requiresPasswords);
       assert.equal(await toggle.isChecked(), requiresPasswords);
@@ -283,6 +310,7 @@ async function runFlow(requiresPasswords) {
     .click();
   const shuffle = page.locator(".shuffle-scene");
   await shuffle.waitFor();
+  assert.equal(await usesNightTheme(shuffle), night);
   assert.equal(await shuffle.locator(".shuffle-mail").count(), names.length);
   assert.equal(await shuffle.locator("text").first().textContent(), names[0]);
   const tags = await shuffle.locator("text").evaluateAll((labels) =>
@@ -331,6 +359,7 @@ async function runFlow(requiresPasswords) {
     assert.equal(await page.evaluate(() => window.playedSounds.length), 0);
   }
   await page.getByRole("heading", { name: "Choose your name" }).waitFor();
+  assert.equal(await usesNightTheme(page.locator(".handoff-card")), night);
   assert.equal(await page.getByRole("searchbox").count(), 0);
   const choose = async (i) => {
     await page
@@ -368,6 +397,8 @@ async function runFlow(requiresPasswords) {
     await choose(i);
     const qr = page.getByRole("img", { name: /Private envelope QR/ });
     await qr.waitFor();
+    assert.equal(await usesNightTheme(page.locator(".scan-card")), night);
+    assert.equal(await page.locator(".qr-frame").evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 255, 255)");
     const namedHeading = page.locator("h1 .participant-name");
     assert.equal(await namedHeading.textContent(), names[i]);
     assert.ok(
@@ -387,12 +418,15 @@ async function runFlow(requiresPasswords) {
     for (const name of names.filter((name) => name !== names[i]))
       assert.ok(!snapshot.includes(name));
     assert.equal(await page.locator(".recipient,#unlock").count(), 0);
-    const pixels = await qr.evaluate(async (image) => {
+    // Decode the rendered QR so theme colors, overlays, and sizing are exercised.
+    const screenshot = await qr.screenshot();
+    const pixels = await page.evaluate(async (png) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + png;
       await image.decode();
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = Math.round(
-        image.getBoundingClientRect().width,
-      );
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
       const ctx = canvas.getContext("2d");
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -400,13 +434,14 @@ async function runFlow(requiresPasswords) {
         bytes: Array.from(
           ctx.getImageData(0, 0, canvas.width, canvas.height).data,
         ),
-        size: canvas.width,
+        width: canvas.width,
+        height: canvas.height,
       };
-    });
+    }, screenshot.toString("base64"));
     const decoded = jsQR(
       Uint8ClampedArray.from(pixels.bytes),
-      pixels.size,
-      pixels.size,
+      pixels.width,
+      pixels.height,
     );
     assert.ok(
       decoded &&
@@ -447,6 +482,7 @@ async function runFlow(requiresPasswords) {
     .getByRole("button", { name: "End session" })
     .click();
   await button("Join the draw").waitFor();
+  assert.equal(await homeSurface(), selectedSurface);
   await settings.click();
   assert.ok(await toggle.isEnabled());
   assert.equal(await toggle.isChecked(), false);
@@ -475,6 +511,7 @@ async function runFlow(requiresPasswords) {
   // Open saved QR links AFTER the host is reset, in a different browser profile.
   const mobile = await browser.newContext({
     viewport: { width: 390, height: 844 },
+    colorScheme,
     isMobile: true,
     hasTouch: true,
     reducedMotion,
@@ -488,8 +525,15 @@ async function runFlow(requiresPasswords) {
   for (const fragment of ["#envelope=v4.AUEA", "#envelope=v2.AUEA", "#envelope=v99.missing"]) {
     await phone.goto(url + fragment);
     await phone.getByRole("heading", { name: "This envelope link can’t be read" }).waitFor();
+    assert.equal(await usesNightTheme(phone.locator("main")), false);
     assert.equal(await phone.locator("main button, main input").count(), 0);
   }
+  const phoneSettings = phone.getByRole("button", { name: "Settings", exact: true });
+  const preferences = phone.getByRole("dialog", { name: "Envelope settings" });
+  await phoneSettings.tap();
+  await preferences.getByRole("radio", { name: "Night" }).check();
+  assert.ok(await usesNightTheme(phone.locator(".phone-card")));
+  await preferences.getByRole("button", { name: "Done" }).tap();
   async function openSavedLink(i) {
     if (requiresPasswords) await phone.locator("#unlock").fill(passwords[i]);
     await reveal.click();
@@ -518,15 +562,16 @@ async function runFlow(requiresPasswords) {
     for (const name of names.filter((name) => name !== names[i]))
       assert.ok(!locked.includes(name));
     await reveal.waitFor();
-    const sealedLayout = await envelopeLayout();
+    await phoneSettings.tap();
+    await preferences.getByRole("radio", { name: night ? "Night" : "Day" }).check();
     if (i === 0) {
-      await phone.getByRole("button", { name: "Settings" }).tap();
-      const preferences = phone.getByRole("dialog", { name: "Envelope settings" });
       const sound = preferences.getByRole("switch", { name: "Sound effects" });
       assert.ok(await sound.isChecked());
       if (!requiresPasswords) await sound.uncheck();
-      await preferences.getByRole("button", { name: "Done" }).tap();
     }
+    await preferences.getByRole("button", { name: "Done" }).tap();
+    assert.equal(await usesNightTheme(phone.locator(".phone-card")), night);
+    const sealedLayout = await envelopeLayout();
     assert.equal(await phone.locator("#unlock").count(), requiresPasswords ? 1 : 0);
     assert.equal(await phone.locator(".recipient,.choices").count(), 0);
     if (i === 0 && requiresPasswords) {
@@ -559,6 +604,7 @@ async function runFlow(requiresPasswords) {
     }
     await openSavedLink(i);
     await phone.locator(".recipient").waitFor();
+    assert.equal(await usesNightTheme(phone.locator(".recipient")), night);
     assert.deepEqual(await envelopeLayout(), sealedLayout);
     if (i === 0 && !requiresPasswords) {
       assert.equal(await phone.evaluate(() => window.playedSounds.length), 0);
@@ -574,15 +620,23 @@ async function runFlow(requiresPasswords) {
     assert.deepEqual(await note.allTextContents(), giftHint ? [giftHint] : []);
     results.push(name);
     assert.notEqual(name, names[i]);
-    if (i === 1)
+    if (i === 1) {
+      await phoneSettings.tap();
+      assert.equal(await phone.locator(".recipient,.gift-note").count(), 0);
+      await preferences.getByRole("radio", { name: night ? "Day" : "Night" }).check();
+      await preferences.getByRole("button", { name: "Done" }).tap();
+      assert.equal(await phone.locator(".recipient,.gift-note").count(), 0);
+      await openSavedLink(i);
+      await phone.locator(".recipient").waitFor();
       await phone.evaluate(() => window.dispatchEvent(new Event("blur")));
-    else if (i === 2) await phone.reload();
+    } else if (i === 2) await phone.reload();
     else await phone.getByRole("button", { name: "Hide my match" }).click();
     await reveal.waitFor();
     assert.deepEqual(await envelopeLayout(), sealedLayout);
     if (i === 0) assert.ok(await reveal.evaluate(el => el === document.activeElement));
     assert.equal(await phone.locator(".recipient,.gift-note").count(), 0);
     await phone.reload();
+    assert.equal(await usesNightTheme(phone.locator(".phone-card")), false);
     await phone.evaluate(() => Object.defineProperty(navigator, "share", {
       configurable: true,
       value: async data => {
@@ -649,6 +703,7 @@ async function runFlow(requiresPasswords) {
   await join(page, "Holly", 0, false);
   await page.reload();
   assert.equal(await page.locator(".count").textContent(), "0 joined");
+  assert.equal(await usesNightTheme(page.locator(".register")), false);
   await join(page, "Holly", 0, false);
   await page.goto("about:blank");
   await page.evaluate(() => history.back());
@@ -662,7 +717,7 @@ async function runFlow(requiresPasswords) {
   );
   assert.equal(await page.locator(".count").textContent(), "0 joined");
   console.log(
-    `Passed ${requiresPasswords ? "password" : "link-only"} session, QR reveals, keyboard, handoffs, layout, reset, requests and storage. Average registration including UI: ` +
+    `Passed ${night ? "night" : "day"} / ${requiresPasswords ? "password" : "link-only"} session, QR reveals, keyboard, handoffs, layout, reset, requests and storage. Average registration including UI: ` +
       registrationMs +
       " ms.",
   );
@@ -674,6 +729,11 @@ async function checkNameSearch() {
   const search = page.getByRole("searchbox", {name: "Find your name"});
   for (const groupSize of [11, 12]) {
     await page.goto(url);
+    if (groupSize === 12) {
+      await page.getByRole("button", { name: "Settings" }).click();
+      await page.getByRole("radio", { name: "Night" }).check();
+      await page.getByRole("button", { name: "Done" }).click();
+    }
     for (const name of names.slice(0, groupSize)) {
       await page.locator("#name").fill(name);
       await page.getByRole("button", {name: "Join the draw"}).click();
@@ -749,8 +809,10 @@ async function checkGiftHintPeek() {
 }
 try {
   await checkGiftHintPeek();
-  await runFlow(false);
-  await runFlow(true);
+  for (const night of [false, true]) {
+    await runFlow(false, night);
+    await runFlow(true, night);
+  }
   await checkNameSearch();
 } finally {
   await browser.close();
