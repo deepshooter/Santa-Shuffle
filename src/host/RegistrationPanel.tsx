@@ -1,10 +1,13 @@
-import { useLayoutEffect, useState, type ComponentProps, type FormEventHandler, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useState, type FormEventHandler, type ReactNode, type RefObject } from "react";
 import type { RegistrationError, RegistrationField } from "../game/session";
 import { Icon } from "../shared/Icon";
+import { MaskedInput } from "../shared/MaskedInput";
 import ornaments from "../assets/ornaments.svg?inline";
 import robin from "../assets/post-robin.svg?inline";
 import winter from "../assets/winter.svg?inline";
 import gifts from "../assets/gifts.svg?inline";
+
+const giftHintPeekMs = 500;
 
 function fieldAttributes(error: RegistrationError | null, field: RegistrationField, help?: string) {
   const invalid = error?.field === field;
@@ -12,36 +15,6 @@ function fieldAttributes(error: RegistrationError | null, field: RegistrationFie
     "aria-invalid": invalid || undefined,
     "aria-describedby": invalid ? [help, "join-error"].filter(Boolean).join(" ") : help,
   };
-}
-
-function MaskedInput({ subject, visible, onToggle, ...input }: ComponentProps<"input"> & {
-  subject: string;
-  visible: boolean;
-  onToggle: () => void;
-}) {
-  const action = `${visible ? "Hide" : "Show"} ${subject}`;
-  return (
-    <span className="input-wrap">
-      <input
-        {...input}
-        type={visible ? "text" : "password"}
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck={false}
-      />
-      <button
-        className="eye"
-        type="button"
-        aria-label={action}
-        aria-controls={input.id}
-        title={action}
-        disabled={input.disabled}
-        onClick={onToggle}
-      >
-        <Icon name={visible ? "eyeOff" : "eye"} size={17} />
-      </button>
-    </span>
-  );
 }
 
 type Props = {
@@ -60,6 +33,11 @@ export function RegistrationPanel({
   requiresPasswords, busy, full, passwordRevision, error, clearError, notice, formRef, onSubmit,
 }: Props) {
   const [visibleField, setVisibleField] = useState<"giftHint" | "password" | null>(null);
+  useLayoutEffect(() => {
+    if (visibleField !== "giftHint") return;
+    const timeout = window.setTimeout(() => setVisibleField(null), giftHintPeekMs);
+    return () => window.clearTimeout(timeout);
+  }, [visibleField]);
   useLayoutEffect(() => {
     setVisibleField(null);
   }, [passwordRevision, requiresPasswords]);
@@ -137,13 +115,15 @@ export function RegistrationPanel({
               name="giftHint"
               subject="gift hint"
               visible={visibleField === "giftHint"}
-              onToggle={() => setVisibleField(visibleField === "giftHint" ? null : "giftHint")}
+              onVisibilityChange={show => setVisibleField(show ? "giftHint" : null)}
               disabled={busy}
               placeholder="A chessboard or a mystery novel"
               {...fieldAttributes(error, "giftHint", "gift-hint-help")}
             />
             <small id="gift-hint-help">
-              Up to 100 characters for the person buying your gift.
+              {visibleField === "giftHint"
+                ? "Your hint will hide again in half a second."
+                : "Up to 100 characters for the person buying your gift."}
             </small>
           </div>
           {feedback("giftHint")}
@@ -157,7 +137,7 @@ export function RegistrationPanel({
                   name="password"
                   subject="password"
                   visible={visibleField === "password"}
-                  onToggle={() => setVisibleField(visibleField === "password" ? null : "password")}
+                  onVisibilityChange={show => setVisibleField(show ? "password" : null)}
                   required
                   disabled={busy}
                   placeholder="Enter your envelope password"

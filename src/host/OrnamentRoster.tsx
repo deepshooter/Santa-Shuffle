@@ -37,6 +37,17 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
         <h2 id="roster-heading" tabIndex={-1}>Participant list</h2>
         <span className="count">{people.length} joined</span>
       </div>
+      <div className="roster-controls">
+        <p id="draw-help">{drawHelp}</p>
+        <button
+          className="draw"
+          aria-describedby="draw-help"
+          disabled={people.length < minParticipants || busy}
+          onClick={draw}
+        >
+          <Icon name="gift" size={17} /> Draw names
+        </button>
+      </div>
       {people.length > 0 && (
         <ul className="ornament-rail">
           {people.map((p) => (
@@ -79,16 +90,6 @@ export function OrnamentRoster({ people, busy, draw, requestRemove }: Props) {
           ))}
         </ul>
       )}
-      <div className="roster-controls">
-        <p>{drawHelp}</p>
-        <button
-          className="draw"
-          disabled={people.length < minParticipants || busy}
-          onClick={draw}
-        >
-          <Icon name="gift" size={17} /> Draw names
-        </button>
-      </div>
     </section>
   );
 }

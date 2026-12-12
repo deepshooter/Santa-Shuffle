@@ -424,7 +424,8 @@ dialog h2 {
   position: relative;
 }
 .input-wrap:has(.eye) input {
-  padding-right: 43px;
+  padding-right: 48px;
+  min-height: 46px;
 }
 .input-wrap input::-ms-reveal {
   display: none;
@@ -433,10 +434,10 @@ dialog h2 {
   border: 0;
   background: transparent;
   position: absolute;
-  right: 3px;
-  top: 3px;
-  bottom: 3px;
-  width: 38px;
+  right: 1px;
+  top: 1px;
+  bottom: 1px;
+  width: 44px;
   color: #617465;
 }
 .helper {
@@ -1285,6 +1286,15 @@ dialog ol {
   .register h2 {
     font-size: 32px;
   }
+}
+@media (max-width: 680px) and (max-height: 740px) {
+  .hero-copy { padding: 20px 20px 0; }
+  .hero .postline { display: none; }
+  .hero h1 { font-size: clamp(34px, 9vw, 42px); margin: 4px 0 8px; }
+  .hero p { font-size: 14px; line-height: 1.4; }
+  .landscape { height: 68px; }
+  .parcel-illustration { width: 138px; }
+  .register { padding: 20px; }
 }
 .scan-card .scan-copy p {
   color: var(--muted);

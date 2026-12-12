@@ -11,6 +11,7 @@ import { usePagePrivacy } from "../shared/usePagePrivacy";
 import { envelopeUrl } from "./links";
 import { describeEnvelope, openEnvelope, type Match } from "./crypto";
 import { Icon } from "../shared/Icon";
+import { MaskedInput } from "../shared/MaskedInput";
 import { SettingsDialog } from "../shared/SettingsDialog";
 import { soundEffects } from "../sound/effects";
 
@@ -20,6 +21,7 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
   const requiresPassword = envelope?.requiresPassword;
   const [recipient, setRecipient] = useState<Match | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
@@ -32,6 +34,7 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
     operation.current++;
     working.current = false;
     if (input.current) input.current.value = "";
+    setPasswordVisible(false);
     setBusy(false);
     setRecipient(null);
     setError("");
@@ -67,6 +70,7 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
     const playReveal = soundEffects.prepare("reveal");
     const pending = openEnvelope(fragment, input.current?.value);
     if (input.current) input.current.value = "";
+    setPasswordVisible(false);
     setBusy(true);
     setError("");
     setMessage("");
@@ -182,19 +186,21 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
                         : "Ready for a peek? Open your envelope to see who you’re buying for."}</p>
                     )}
                     {requiresPassword && (
-                      <label className="field">
-                        Envelope password
-                        <input
+                      <div className="field">
+                        <label htmlFor="unlock">Envelope password</label>
+                        <MaskedInput
                           id="unlock"
-                          type="password"
-                          autoComplete="off"
+                          subject="password"
+                          visible={passwordVisible}
+                          onVisibilityChange={setPasswordVisible}
+                          onChange={() => { if (error) setError(""); }}
                           required
                           aria-invalid={error ? true : undefined}
                           aria-describedby={error ? "unlock-error" : undefined}
                           ref={input}
                           disabled={busy}
                         />
-                      </label>
+                      </div>
                     )}
                   </>
                 )}

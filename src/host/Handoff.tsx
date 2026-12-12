@@ -33,7 +33,8 @@ export function Handoff({ roster, collectedCount, selected, envelope, choose, ba
   const selectedId = selected?.id;
   useLayoutEffect(() => {
     const previous = returnTo.current && document.getElementById(returnTo.current);
-    (previous || heading.current)?.focus();
+    // A header dialog can dismiss a QR card in the same render. Let the dialog own focus.
+    if (!document.querySelector("dialog")) (previous || heading.current)?.focus();
     returnTo.current = null;
   }, [selectedId]);
   if (selected) {

@@ -36,6 +36,11 @@ export function HostGame() {
     setError(null);
   }
 
+  function openHeaderDialog(kind: "guide" | "settings") {
+    setTurn(null);
+    setDialog({ kind });
+  }
+
   function reset(message = "") {
     game.reset();
     formRef.current?.reset();
@@ -105,18 +110,18 @@ export function HostGame() {
       const name = await pending;
       if (generation !== game.generation || !name) return;
       playJoined();
-      form.reset();
-      setNotice(
-        <>
-          You’re in, <bdi className="participant-name">{name}</bdi>. Please
-          pass the laptop.
-        </>,
-      );
-      requestAnimationFrame(() => {
-        if (generation === game.generation && form.isConnected) {
-          form.querySelector<HTMLInputElement>("#name")?.focus();
-        }
+      flushSync(() => {
+        form.reset();
+        setNotice(
+          <>
+            You’re in, <bdi className="participant-name">{name}</bdi>. Please
+            pass the laptop.
+          </>,
+        );
       });
+      if (document.hasFocus() && !document.querySelector("dialog[open]")) {
+        form.querySelector<HTMLInputElement>("#name")?.focus();
+      }
     } catch (error) {
       if (generation === game.generation) {
         setError(error instanceof RegistrationError
@@ -158,8 +163,8 @@ export function HostGame() {
 
   return (
     <>
-      <AppHeader openSettings={() => setDialog({ kind: "settings" })}>
-        <button className="guide" onClick={() => setDialog({ kind: "guide" })}>
+      <AppHeader openSettings={() => openHeaderDialog("settings")}>
+        <button className="guide" aria-haspopup="dialog" onClick={() => openHeaderDialog("guide")}>
           <Icon name="book" size={17} /> How to play
         </button>
       </AppHeader>

@@ -51,6 +51,7 @@ async function runFlow(requiresPasswords) {
     [1440, 900],
     [1280, 720],
     [390, 844],
+    [375, 667],
     [320, 740],
     [1366, 768],
   ]) {
@@ -64,6 +65,12 @@ async function runFlow(requiresPasswords) {
     const helpBounds = await button("How to play").boundingBox();
     assert.ok(settingsBounds.x >= helpBounds.x + helpBounds.width);
     assert.ok(settingsBounds.x + settingsBounds.width <= width);
+    if (width === 375) {
+      const joinBounds = await button("Join the draw").boundingBox();
+      assert.ok(joinBounds.y + joinBounds.height <= height, "Join is visible on a short phone");
+      const eyeBounds = await button("Show gift hint").boundingBox();
+      assert.ok(eyeBounds.width >= 44 && eyeBounds.height >= 44);
+    }
   }
   if (process.env.SCREENSHOT_PATH)
     await page.screenshot({
@@ -118,6 +125,16 @@ async function runFlow(requiresPasswords) {
   assert.equal(await hint.inputValue(), hints[0]);
   await button("Hide gift hint").press("Space");
   assert.equal(await hint.getAttribute("type"), "password");
+  await button("Show gift hint").press("Enter");
+  await page.keyboard.press("Tab");
+  assert.equal(await hint.getAttribute("type"), "password");
+  await button("Show gift hint").click();
+  await settings.click();
+  assert.equal(await hint.getAttribute("type"), "password");
+  await settingsDialog.getByRole("button", { name: "Done" }).click();
+  await button("Show gift hint").click();
+  await page.keyboard.press("Escape");
+  assert.equal(await hint.getAttribute("type"), "password");
   await button("Show gift hint").click();
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   assert.equal(await hint.getAttribute("type"), "password");
@@ -126,6 +143,10 @@ async function runFlow(requiresPasswords) {
     await page.locator("#name").fill("Holly");
     await page.locator("#password").fill(passwords[0]);
     await page.locator("#confirm").fill(passwords[0]);
+    await button("Show password").click();
+    await page.locator("#password").clear();
+    assert.equal(await page.locator("#password").getAttribute("type"), "password");
+    await page.locator("#password").fill(passwords[0]);
     await button("Show password").click();
     await page.evaluate(() => window.dispatchEvent(new Event("blur")));
     assert.equal(await page.locator("#name").inputValue(), "Holly");
@@ -313,6 +334,16 @@ async function runFlow(requiresPasswords) {
   assert.equal(await page.locator(".choices button:focus strong").textContent(), names[2]);
   assert.equal(await page.locator(".match-qr").count(), 0);
   await page.setViewportSize({ width: 1366, height: 768 });
+  for (const control of [settings, button("How to play")]) {
+    await choose(2);
+    await control.click();
+    await page.getByRole("dialog").waitFor();
+    assert.equal(await page.locator(".match-qr").count(), 0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("heading", { name: "Choose your name" }).waitFor();
+    assert.ok(await control.evaluate(el => el === document.activeElement));
+    await page.getByText("0 of 3 collected", { exact: true }).waitFor();
+  }
   const links = [];
   for (let i = 0; i < names.length; i++) {
     await choose(i);
@@ -480,6 +511,15 @@ async function runFlow(requiresPasswords) {
     assert.equal(await phone.locator("#unlock").count(), requiresPasswords ? 1 : 0);
     assert.equal(await phone.locator(".recipient,.choices").count(), 0);
     if (i === 0 && requiresPasswords) {
+      const unlock = phone.getByLabel("Envelope password", { exact: true });
+      const showPassword = phone.getByRole("button", { name: "Show password" });
+      assert.equal(await unlock.getAttribute("type"), "password");
+      await unlock.fill(passwords[0]);
+      await showPassword.tap();
+      assert.equal(await unlock.getAttribute("type"), "text");
+      await phone.getByRole("button", { name: "Hide password" }).tap();
+      assert.equal(await unlock.getAttribute("type"), "password");
+      assert.equal(await unlock.inputValue(), passwords[0]);
       await phone.locator("#unlock").fill(passwords[1]);
       await phone.locator("#unlock").press("Enter");
       await phone.getByRole("alert").waitFor();
@@ -487,12 +527,16 @@ async function runFlow(requiresPasswords) {
       assert.equal(await phone.evaluate(() => window.playedSounds.length), 0);
       assert.ok(await phone.locator("#unlock").evaluate(el => el === document.activeElement));
       await phone.locator("#unlock").fill(passwords[0]);
+      assert.equal(await phone.getByRole("alert").count(), 0);
+      await showPassword.tap();
       await phone.evaluate(() => {
         document.querySelector("#unlock").form.requestSubmit();
         window.dispatchEvent(new Event("blur"));
       });
       await phone.waitForTimeout(400);
       assert.equal(await phone.locator(".recipient,.gift-note").count(), 0);
+      assert.equal(await unlock.getAttribute("type"), "password");
+      assert.equal(await unlock.inputValue(), "");
     }
     await openSavedLink(i);
     await phone.locator(".recipient").waitFor();
@@ -615,7 +659,11 @@ async function checkNameSearch() {
       await page.locator("#name").fill(name);
       await page.getByRole("button", {name: "Join the draw"}).click();
     }
-    await page.getByRole("button", {name: "Draw names"}).click();
+    const draw = page.getByRole("button", {name: "Draw names"});
+    const drawBounds = await draw.boundingBox();
+    const listBounds = await page.locator(".ornament-rail").boundingBox();
+    assert.ok(drawBounds.y + drawBounds.height <= listBounds.y);
+    await draw.click();
     await page.getByRole("dialog").getByRole("button", {name: "Draw names"}).click();
     await page.getByRole("heading", {name: "Choose your name"}).waitFor();
     assert.equal(await page.locator(".choices button").count(), groupSize);
@@ -636,7 +684,52 @@ async function checkNameSearch() {
   await page.getByText("1 of 12 collected", {exact: true}).waitFor();
   await page.close();
 }
+async function checkGiftHintPeek() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
+  await page.goto(url);
+  const hint = page.getByLabel("Gift hint (optional)", { exact: true });
+  const show = page.getByRole("button", { name: "Show gift hint", exact: true });
+  await hint.fill("Chess");
+  await show.tap();
+  await page.getByText("Your hint will hide again in half a second.", { exact: true }).waitFor();
+  await page.clock.fastForward(250);
+  await hint.press("End");
+  await hint.pressSequentially("board");
+  await page.clock.fastForward(249);
+  assert.equal(await hint.getAttribute("type"), "text");
+  await page.clock.fastForward(1);
+  assert.equal(await hint.getAttribute("type"), "password");
+  assert.equal(await hint.inputValue(), "Chessboard");
+
+  await show.tap();
+  await page.clock.fastForward(250);
+  await hint.press("Escape");
+  assert.equal(await hint.getAttribute("type"), "password");
+  await show.tap();
+  await page.clock.fastForward(250);
+  assert.equal(await hint.getAttribute("type"), "text", "A new peek gets its own half second");
+  await hint.press("Tab");
+  assert.equal(await hint.getAttribute("type"), "password");
+  await show.tap();
+  await hint.clear();
+  await hint.pressSequentially("Book");
+  assert.equal(await hint.getAttribute("type"), "password");
+
+  await page.getByRole("button", { name: "Settings" }).tap();
+  await page.getByRole("switch", { name: "Require envelope passwords" }).check();
+  await page.getByRole("button", { name: "Done", exact: true }).tap();
+  const password = page.getByLabel("Envelope password", { exact: true });
+  await password.fill("frost");
+  await show.tap();
+  await page.getByRole("button", { name: "Show password", exact: true }).tap();
+  await page.clock.fastForward(3000);
+  assert.equal(await password.getAttribute("type"), "text", "Only gift hints have a peek timer");
+  await page.close();
+}
 try {
+  await checkGiftHintPeek();
   await runFlow(false);
   await runFlow(true);
   await checkNameSearch();
