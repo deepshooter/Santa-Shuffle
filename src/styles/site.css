@@ -426,6 +426,9 @@ dialog h2 {
 .input-wrap:has(.eye) input {
   padding-right: 43px;
 }
+.input-wrap input::-ms-reveal {
+  display: none;
+}
 .eye {
   border: 0;
   background: transparent;

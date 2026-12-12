@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type FormEventHandler, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useState, type ComponentProps, type FormEventHandler, type ReactNode, type RefObject } from "react";
 import type { RegistrationError, RegistrationField } from "../game/session";
 import { Icon } from "../shared/Icon";
 import ornaments from "../assets/ornaments.svg?inline";
@@ -14,56 +14,33 @@ function fieldAttributes(error: RegistrationError | null, field: RegistrationFie
   };
 }
 
-function Password({
-  label,
-  id,
-  hint,
-  show,
-  disabled,
-  error,
-}: {
-  label: string;
-  id: "password" | "confirm";
-  hint?: string;
-  show?: boolean;
-  disabled?: boolean;
-  error: RegistrationError | null;
+function MaskedInput({ subject, visible, onToggle, ...input }: ComponentProps<"input"> & {
+  subject: string;
+  visible: boolean;
+  onToggle: () => void;
 }) {
-  const [visible, setVisible] = useState(false);
-  useLayoutEffect(() => {
-    if (error) setVisible(false);
-  }, [error]);
+  const action = `${visible ? "Hide" : "Show"} ${subject}`;
   return (
-    <label className="field" htmlFor={id}>
-      {label}
-      <span className="input-wrap">
-        <input
-          required
-          id={id}
-          name={id}
-          type={visible ? "text" : "password"}
-          autoComplete="off"
-          disabled={disabled}
-          {...fieldAttributes(error, id, hint)}
-          placeholder={
-            id === "confirm"
-              ? "Enter it once more"
-              : "Enter your envelope password"
-          }
-        />
-        {show && (
-          <button
-            className="eye"
-            type="button"
-            aria-label={visible ? "Mask password" : "Show password"}
-            aria-pressed={visible}
-            onClick={() => setVisible(!visible)}
-          >
-            <Icon name="eye" size={17} />
-          </button>
-        )}
-      </span>
-    </label>
+    <span className="input-wrap">
+      <input
+        {...input}
+        type={visible ? "text" : "password"}
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+      />
+      <button
+        className="eye"
+        type="button"
+        aria-label={action}
+        aria-controls={input.id}
+        title={action}
+        disabled={input.disabled}
+        onClick={onToggle}
+      >
+        <Icon name={visible ? "eyeOff" : "eye"} size={17} />
+      </button>
+    </span>
   );
 }
 
@@ -82,8 +59,14 @@ type Props = {
 export function RegistrationPanel({
   requiresPasswords, busy, full, passwordRevision, error, clearError, notice, formRef, onSubmit,
 }: Props) {
+  const [visibleField, setVisibleField] = useState<"giftHint" | "password" | null>(null);
   useLayoutEffect(() => {
-    if (!error?.field || !document.hasFocus() || document.querySelector("dialog[open]")) return;
+    setVisibleField(null);
+  }, [passwordRevision, requiresPasswords]);
+  useLayoutEffect(() => {
+    if (!error) return;
+    setVisibleField(null);
+    if (!error.field || !document.hasFocus() || document.querySelector("dialog[open]")) return;
     const field = formRef.current?.elements.namedItem(error.field);
     if (field instanceof HTMLInputElement) field.focus();
   }, [error, formRef]);
@@ -122,11 +105,18 @@ export function RegistrationPanel({
           <Icon name="tree" size={28} />
         </span>
         <h2>Join the draw</h2>
-        <form ref={formRef} onSubmit={onSubmit} autoComplete="off" onChange={event => {
-          if (!error || !(event.target instanceof HTMLInputElement)) return;
-          const { name } = event.target;
-          if (!error.field || name === error.field || (name === "password" && error.field === "confirm")) clearError();
-        }}>
+        <form
+          ref={formRef}
+          onSubmit={onSubmit}
+          onReset={() => setVisibleField(null)}
+          onInvalid={() => setVisibleField(null)}
+          autoComplete="off"
+          onChange={event => {
+            if (!error || !(event.target instanceof HTMLInputElement)) return;
+            const { name } = event.target;
+            if (!error.field || name === error.field || (name === "password" && error.field === "confirm")) clearError();
+          }}
+        >
           <label className="field" htmlFor="name">
             Your name
             <input
@@ -140,12 +130,14 @@ export function RegistrationPanel({
             />
           </label>
           {feedback("participantName")}
-          <label className="field" htmlFor="gift-hint">
-            Gift hint <span className="optional">(optional)</span>
-            <input
+          <div className="field">
+            <label htmlFor="gift-hint">Gift hint <span className="optional">(optional)</span></label>
+            <MaskedInput
               id="gift-hint"
               name="giftHint"
-              autoComplete="off"
+              subject="gift hint"
+              visible={visibleField === "giftHint"}
+              onToggle={() => setVisibleField(visibleField === "giftHint" ? null : "giftHint")}
               disabled={busy}
               placeholder="A chessboard or a mystery novel"
               {...fieldAttributes(error, "giftHint", "gift-hint-help")}
@@ -153,27 +145,40 @@ export function RegistrationPanel({
             <small id="gift-hint-help">
               Up to 100 characters for the person buying your gift.
             </small>
-          </label>
+          </div>
           {feedback("giftHint")}
           {requiresPasswords && (
             <>
-              <Password
-                key={"p" + passwordRevision}
-                label="Envelope password"
-                id="password"
-                hint="helper"
-                show
-                disabled={busy}
-                error={error}
-              />
+              <div className="field">
+                <label htmlFor="password">Envelope password</label>
+                <MaskedInput
+                  key={passwordRevision}
+                  id="password"
+                  name="password"
+                  subject="password"
+                  visible={visibleField === "password"}
+                  onToggle={() => setVisibleField(visibleField === "password" ? null : "password")}
+                  required
+                  disabled={busy}
+                  placeholder="Enter your envelope password"
+                  {...fieldAttributes(error, "password", "helper")}
+                />
+              </div>
               {feedback("password")}
-              <Password
-                key={"c" + passwordRevision}
-                label="Confirm envelope password"
-                id="confirm"
-                disabled={busy}
-                error={error}
-              />
+              <label className="field" htmlFor="confirm">
+                Confirm envelope password
+                <input
+                  key={passwordRevision}
+                  id="confirm"
+                  name="confirm"
+                  type="password"
+                  required
+                  autoComplete="off"
+                  disabled={busy}
+                  placeholder="Enter it once more"
+                  {...fieldAttributes(error, "confirm")}
+                />
+              </label>
               {feedback("confirm")}
               <p className="helper" id="helper">
                 <Icon name="lock" size={15} />
