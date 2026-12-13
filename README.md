@@ -11,8 +11,6 @@ A Secret Santa draw for **3–50 people** around one trusted laptop. Take turns 
 
 No accounts, database or messaging service are required. The laptop holds the draw in memory. Each phone can reopen its own saved link after the gathering.
 
-> On 13 December 2026, the [live site](https://deepshooter.github.io/Santa-Shuffle/) still served an [earlier build](CHANGELOG.md#publication-status). The screenshots and guides show the latest local version.
-
 ## Pass the laptop
 
 1. **Pick the rules.** Open **Settings** before anyone joins. Leave passwords off for a trusted group or require each person to choose their own. The first successful join locks this choice.

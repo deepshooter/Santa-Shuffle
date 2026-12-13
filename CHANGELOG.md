@@ -6,9 +6,13 @@ Entries below group changes by source date. Publication is tracked separately so
 
 ## Publication status
 
-On **13 December 2026** the [public site](https://deepshooter.github.io/Santa-Shuffle/) served the assets from publishing commit `007f98aed` on [`gh-pages`](https://github.com/deepshooter/Santa-Shuffle/commits/gh-pages/). Its message identifies source [`81c052a`](https://github.com/deepshooter/Santa-Shuffle/commit/81c052a2cf9a13e1ec1a7d1156aa19d9ca399516). The current documentation describes the application through [`5784874`](https://github.com/deepshooter/Santa-Shuffle/commit/578487459d119a1419ab465478458a3ff6f8e92e).
+On **13 December 2026**, [GitHub Pages](https://deepshooter.github.io/Santa-Shuffle/) published source [`8d77d83`](https://github.com/deepshooter/Santa-Shuffle/commit/8d77d83cb28d3c6cae769b8fa4ec030f19f22ae1) in [`gh-pages` commit `50dd44a`](https://github.com/deepshooter/Santa-Shuffle/commit/50dd44a3b09467cb807382e9b8a9387a44c789ec). The [deployment succeeded](https://github.com/deepshooter/Santa-Shuffle/actions/runs/49051018747). The public HTML, JavaScript and CSS matched the local production files byte for byte.
 
-## Documentation prepared for review
+Live Chrome checks covered a three-person link-only draw in Day and a three-person password-protected draw in Night. All six on-screen codes and exported images decoded correctly. After the host sessions ended, each link reopened in a separate phone-sized Chrome profile and showed the expected recipient and gift hint. The checks used touch emulation. Physical camera and device-specific sharing remain unverified.
+
+The previous [publishing commit `007f98a`](https://github.com/deepshooter/Santa-Shuffle/commit/007f98aedc8bc1828f8f3430b71c055c1ac803bf) used source [`81c052a`](https://github.com/deepshooter/Santa-Shuffle/commit/81c052a2cf9a13e1ec1a7d1156aa19d9ca399516).
+
+## Documentation
 
 - Reworked the README and added a branded banner, Day and Night previews, a recorded shuffle and fictional phone examples.
 - Added hosting and player instructions, troubleshooting, privacy boundaries, architecture diagrams, draw examples, design guidance, testing, release steps, contribution guidance and a roadmap.
