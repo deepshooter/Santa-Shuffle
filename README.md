@@ -1,59 +1,62 @@
 # Santa Shuffle
 
-A Christmas Secret Santa draw for 3–50 people sharing one trusted laptop. Participants collect a QR code on the laptop and reveal their recipient privately on their phone.
+[![Santa Shuffle — A little mystery. A lot of joy.](docs/assets/santa-shuffle.png)](https://deepshooter.github.io/Santa-Shuffle/)
+
+[![React 19, TypeScript and Vite 7](docs/assets/stack.svg)](package.json)
+[![Local build for commit 5784874 passed](docs/assets/checks.svg)](docs/TESTING.md#verification-record)
+
+**[Play now](https://deepshooter.github.io/Santa-Shuffle/)** · [How to play](docs/USER_GUIDE.md) · [FAQ](docs/FAQ.md) · [Run locally](#run-locally)
+
+A Secret Santa draw for **3–50 people** around one trusted laptop. Take turns joining, draw once, then scan your own QR code and open your match privately on your phone. Everyone gives one gift and receives one. Nobody draws themselves.
+
+No accounts, database or messaging service are required. The laptop holds the draw in memory. Each phone can reopen its own saved link after the gathering.
+
+> On 13 December 2026, the [live site](https://deepshooter.github.io/Santa-Shuffle/) still served an [earlier build](CHANGELOG.md#publication-status). The screenshots and guides show the latest local version.
+
+## Pass the laptop
+
+1. **Pick the rules.** Open **Settings** before anyone joins. Leave passwords off for a trusted group or require each person to choose their own. The first successful join locks this choice.
+2. **Join one at a time.** Enter a unique name and an optional gift hint. Check that everyone has an ornament, then confirm **Draw names**.
+3. **Collect your envelope.** Choose your own name, scan the code and save the complete link on your phone. Select **Done & pass the laptop**.
+4. **Reveal in private.** Check the name on the envelope, enter your password if prompted and tap **Reveal my match**. You'll see whom you're buying for and any hint they left.
+5. **Finish together.** Make sure everyone has saved their link before choosing **End session**. Refreshing or leaving the host page also clears the draw.
+
+**Anyone with a link-only QR code or URL can reveal that match.** Anyone at the laptop can select any name. Use passwords if you need an extra check. Ending the session cannot revoke saved links. Read [what stays private](SECURITY.md) before hosting.
+
+## A look inside
+
+| Day on the shared laptop | Evergreen Night on the shared laptop |
+| --- | --- |
+| [![Day with the winter village, join form and empty participant list](docs/assets/screenshots/day.png)](docs/assets/screenshots/day.png) | [![Night with an evergreen form and blue winter scene](docs/assets/screenshots/night.png)](docs/assets/screenshots/night.png) |
+
+<details>
+<summary>Watch the five-second shuffle animation</summary>
+
+![Six named envelopes turn over and fly into a wrapped gift as a robin flies past](docs/assets/animations/shuffle.gif)
+
+The animation uses the public list. The order of the envelopes gives away no matches. The app also supports reduced motion.
+
+</details>
+
+<details>
+<summary>See a private phone reveal with a gift hint</summary>
+
+| Mira opens her envelope | Mira learns she is buying for Noor |
+| --- | --- |
+| ![Sealed envelope addressed to Mira](docs/assets/screenshots/sealed.png) | ![Noor would like a pocket sketchbook](docs/assets/screenshots/revealed.png) |
+
+</details>
 
 ## Run locally
 
-Use Node.js 24 LTS and npm. From this directory, run:
+Use Node.js 24 and npm. From the repository root, install the locked dependencies and start Vite.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the localhost address Vite prints. Production uses HTTPS for Web Crypto. For a local production preview:
-
-```sh
-npm run build
-npm run preview
-```
-
-## Pass the laptop
-
-1. Before anyone joins, open **Settings** beside **How to play** to choose **Require envelope passwords** for the session. It starts off. Leave it off to let each person reveal with their link alone, or turn it on so everyone chooses their own 5–128 character password. The first successful join locks the choice, even if everyone is later removed. Take turns entering a unique name and optional gift hint. To correct an entry before drawing, delete that person’s ornament and have them join again.
-2. Check the public participant list and confirm **Draw names**. A successful draw locks the roster. Everyone gives and receives exactly once, and nobody draws themselves. In a three-person group, knowing your own match lets you deduce the other two.
-3. Choose your own name. The laptop shows your name beside your QR code. Scan with your phone camera, or use the browser’s image menu to save or share the code. The full image is a Santa Shuffle card labeled with your name. Select **Done & pass the laptop**. You can collect the same code again while the laptop session stays open.
-4. On the phone, check the name on the envelope. Enter your own password if the session requires one, then tap **Reveal my match**. **Hide my match**, Escape or leaving the window hides the result. Bookmark the complete link or send it to yourself using the share sheet. Anyone with a link-only envelope can reveal its match. For a protected envelope, keep the password separate.
-5. End the session once everyone has their code. Ending, refreshing or leaving clears the laptop. A new session starts with passwords off. Saved links keep their original access mode and still work while the site is available at the same address.
-
-**Settings → Sound effects** controls the current tab on the laptop or phone. Sound starts on each time the page loads and can be changed throughout the draw. Reduced-motion mode uses a short paper sound for the shuffle.
-
-**Settings → Appearance** switches the whole app between Day and evergreen Night. Your first visit starts in Day. The browser remembers your last selection when you refresh or reopen the app, including saved envelope links. Each browser can choose its own appearance.
-
-## QR links and privacy
-
-- Use a **phone-accessible HTTPS site** for a real gathering. A QR code generated on localhost points back to the scanning device’s localhost. The local preview is suitable for testing in another browser on the laptop. Once hosted, create the draw at the final site address.
-- The laptop generates each QR code locally. The fragment following the URL’s `#` carries one encrypted envelope and stays out of HTTP requests. The opening screen shows the owner’s name. The recipient and their optional hint appear after reveal. Bookmarks, history, screenshots and messaging apps can retain whatever you save or share.
-- **Link-only envelopes (version 4)** carry a fresh random 256-bit AES-GCM key, IV and ciphertext together in the fragment. Possession of the complete link grants access to that envelope. Each match has an independent key.
-- **Password-protected envelopes** use a P-256 ECDH key pair generated at registration. PBKDF2-HMAC-SHA256 (600,000 iterations and an independent 16-byte salt) derives an AES-256-GCM wrapping key from each password. At draw time, ephemeral ECDH and HKDF-SHA256 derive the key that encrypts the recipient and optional hint. Version 2 carries a name, version 3 adds a hint. Previously saved versions 1–3 still require their original passwords.
-- Both modes use the same rejection-sampled Fisher–Yates derangement and commit every envelope together. Gift hints can contain up to 100 characters.
-- The app saves only your appearance choice (`day` or `night`) in local storage. The laptop keeps the draw and its password setting in memory. The app uses no database, external QR service or analytics. The public roster records whether someone marked their code collected. Someone controlling the laptop or browser could inspect the draw, and someone holding a link can try guessing its password offline. Use a trusted device and a strong phrase. Clearing fields and releasing references are best-effort cleanup.
-
-## Source layout
-
-| Module | Responsibility |
-| --- | --- |
-| `src/main.tsx` | Starts React, checks browser support and selects the host or phone screen from the URL fragment. |
-| `src/game/` | Owns participant validation, password policy, draw rules and the in-memory session. The session publishes a read-only snapshot containing the phase, settings and public roster. |
-| `src/host/` | Runs the shared-laptop flow. Registration, dialogs, handoff and QR display have separate components. The draw illustration, timing and animation styles live in `host/shuffle/`. |
-| `src/envelopes/` | Encodes and opens portable envelopes, builds their links and renders the phone reveal. A saved envelope can open independently of its original host session. |
-| `src/sound/` | Plays short cues from a bundled stereo recording and keeps the sound preference in memory. |
-| `src/shared/` | Holds the shared header, icons and browser privacy lifecycle. The host clears the session on navigation. The phone hides the result and invalidates pending reveals. |
-| `src/assets/` and `src/styles/` | Contain bundled artwork and site-wide styles. |
-
-Make rule changes in the game module and exercise them through its public API in `tests/core.test.ts`. The host subscribes to the session through React’s `useSyncExternalStore`. Private keys, gift hints and envelope contents stay outside its public snapshot. Keep existing envelope versions readable when changing the format and exercise the laptop-to-phone flow in `tests/browser.mjs`.
-
-## Local verification
+Open the localhost address Vite prints. To try the production build under a project path, stop the development server and run the following.
 
 ```sh
 npm test
@@ -61,14 +64,20 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort --base /holiday/
 ```
 
-With the preview running and Google Chrome installed, run `npm run test:browser` in another terminal. Set `PREVIEW_URL` to test another local address. The browser suite uses an isolated temporary profile and fictional credentials.
+Open [the local preview](http://127.0.0.1:4173/holiday/). With Google Chrome installed, run `npm run test:browser` in a second terminal. The [testing guide](docs/TESTING.md) covers full motion, phone emulation and manual checks.
 
-The core suite runs 250 draws per group size, with a separate test for every size from 3 through 15 and for the 50-player limit. Each test checks that every player gives and receives once and draws someone else. Other tests cover reciprocal pairs, rejection sampling, Unicode inputs, wrong passwords, tampered envelopes, independent keys for identical passwords, failure injection, duplicate submissions and reset during pending operations.
+**Testing with a real phone?** A laptop's localhost link points back to the phone when scanned there. Start a fresh draw at a reachable HTTPS address for a real two-device test.
 
-The production Chrome test runs both session modes in Day and Night, decodes screenshots of the displayed QR codes, clears the laptop session and opens the saved links in a separate phone-sized browser profile. It checks appearance changes, the password toggle lock and reset, all three assignments, optional hints, password failures, hide and reload, network requests and browser storage. It also exercises keyboard navigation and participant removal. Phone checks use touch emulation.
+## Documentation
 
-## GitHub Pages preparation
+| I want to… | Read |
+| --- | --- |
+| Host a draw or collect my own envelope | [Player and host guide](docs/USER_GUIDE.md) · [FAQ and troubleshooting](docs/FAQ.md) |
+| Understand passwords, shared devices and saved links | [Security and privacy](SECURITY.md) |
+| Follow the data from registration to reveal | [Architecture](docs/ARCHITECTURE.md) · [Draw rules and examples](docs/DRAW_LOGIC.md) |
+| Work on the interface or interactions | [Design system](docs/DESIGN_SYSTEM.md) |
+| Change code and verify it | [Contributing](CONTRIBUTING.md) · [Testing](docs/TESTING.md) |
+| Prepare, publish or roll back a build | [GitHub Pages deployment](docs/DEPLOYMENT.md) · [Vite's Pages guide](https://vite.dev/guide/static-deploy.html#github-pages) |
+| Find what changed or what could come next | [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) |
 
-`npm run build` produces a standalone static site in `dist/`. Vite uses the relative base `./`, so the same output works at a domain root or beneath a repository path. All screens share one URL. The production build was exercised locally at `/holiday/`.
-
-If you prefer an explicit base, use `npm run build -- --base=/YOUR-REPOSITORY/` with the real repository name, or `--base=/` for a root site. For a future deployment, use GitHub Pages' static-artifact process to upload the contents of `dist/` after building. Publishing requires a separate action. This project includes no publishing workflow. [Vite’s GitHub Pages deployment guide](https://vite.dev/guide/static-deploy.html#github-pages)
+The [original build brief](Secret_Santa_Codex_Build_Brief.md) records the starting design. The current app supports both link-only and password-protected envelopes and uses a phone for the private reveal.

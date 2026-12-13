@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="237" height="24" viewBox="0 0 237 24" role="img" aria-label="Web · React 19 · TypeScript · Vite 7">
+  <title>Web · React 19 · TypeScript · Vite 7</title>
+  <rect width="237" height="24" fill="#295646" rx="5"/>
+  <path d="M5 0H47v24H5Q0 24 0 19V5Q0 0 5 0Z" fill="#25313b"/>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="12">
+    <text x="23.5" y="16">Web</text>
+    <text x="142" y="16">React 19 · TypeScript · Vite 7</text>
+  </g>
+</svg>
