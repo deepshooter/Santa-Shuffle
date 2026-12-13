@@ -25,12 +25,13 @@ type Props = {
   error: RegistrationError | null;
   clearError: () => void;
   notice: ReactNode;
+  clearNotice: () => void;
   formRef: RefObject<HTMLFormElement | null>;
   onSubmit: FormEventHandler<HTMLFormElement>;
 };
 
 export function RegistrationPanel({
-  requiresPasswords, busy, full, passwordRevision, error, clearError, notice, formRef, onSubmit,
+  requiresPasswords, busy, full, passwordRevision, error, clearError, notice, clearNotice, formRef, onSubmit,
 }: Props) {
   const [visibleField, setVisibleField] = useState<"giftHint" | "password" | null>(null);
   const disabled = busy || full;
@@ -84,7 +85,7 @@ export function RegistrationPanel({
         <span className="postage" aria-hidden="true">
           <Icon name="tree" size={28} />
         </span>
-        <h2>Join the draw</h2>
+        <h2 id="join-heading" tabIndex={-1}>Join the draw</h2>
         <form
           ref={formRef}
           onSubmit={onSubmit}
@@ -92,6 +93,7 @@ export function RegistrationPanel({
           onInvalid={() => setVisibleField(null)}
           autoComplete="off"
           onChange={event => {
+            if (notice) clearNotice();
             if (!error || !(event.target instanceof HTMLInputElement)) return;
             const { name } = event.target;
             if (!error.field || name === error.field || (name === "password" && error.field === "confirm")) clearError();

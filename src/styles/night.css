@@ -5,6 +5,7 @@
   --accent: #b2c6a9;
   --red: #ffb3a4;
   --name-ink: #f3bfae;
+  --match-gold: #ffeab1;
   --line: #496056;
   --paper: #20342c;
   --inset: #15271f;
@@ -28,6 +29,7 @@
   & .steps, & footer, & dialog p, & .center > p { color: var(--muted); }
   & .steps span + span::before { background: var(--line); }
   & .steps b { background: var(--inset); border-color: #74887a; }
+  & .steps .current { color: #ffe3ad; }
   & .steps .current b { background: var(--sage); border-color: var(--sage); color: var(--on-accent); }
 
   & .columns, & .roster, & dialog { border-color: var(--line); box-shadow: var(--shadow); }
@@ -48,8 +50,8 @@
   & .field input:focus { border-color: var(--accent); }
   & .field input[aria-invalid="true"] { border-color: var(--red); background: #3c2929; }
   & .eye, & .choices button > svg { color: var(--muted); }
-  & :is(.eye, .quiet, .scan-back, .name-search button):not(:disabled):hover { background: var(--raised); }
-  & :where(button, input, summary, .envelope-panel):focus-visible,
+  & :is(.eye, .quiet, .scan-back, .scroll-details, .name-search button):not(:disabled):hover { background: var(--raised); }
+  & :where(button, input, summary):focus-visible,
   & .name-search:focus-within { outline-color: var(--focus); }
   & .bauble-face :focus-visible { outline-color: #6b461f; }
 

@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { Icon } from "./Icon";
 
 type Theme = "day" | "night";
 const themeKey = "santa-shuffle.theme";
@@ -23,6 +24,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   }, []);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
+    const toolbar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (toolbar) toolbar.content = theme === "night" ? "#18362c" : "#224d3d";
   }, [theme]);
 
   function chooseTheme(value: Theme) {
@@ -36,7 +39,6 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   return (
     <Appearance.Provider value={{ theme, setTheme: chooseTheme }}>
-      <meta name="theme-color" content={theme === "night" ? "#18362c" : "#224d3d"} />
       {children}
     </Appearance.Provider>
   );
@@ -50,10 +52,12 @@ export function AppearancePicker() {
       <legend>Appearance</legend>
       <div className="theme-options">
         {(["day", "night"] as const).map(theme => (
-          <label key={theme}>
+          <label key={theme} className={`theme-${theme}`}>
             <input type="radio" name="appearance" value={theme}
               checked={appearance.theme === theme} onChange={() => appearance.setTheme(theme)} />
+            <Icon name={theme === "day" ? "sun" : "moon"} size={22} />
             {theme === "day" ? "Day" : "Night"}
+            <Icon name="check" size={15} />
           </label>
         ))}
       </div>

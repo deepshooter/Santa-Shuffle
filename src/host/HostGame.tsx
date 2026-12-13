@@ -145,8 +145,28 @@ export function HostGame() {
     const focusId = neighbor ? `ornament-${neighbor.id}` : "roster-heading";
     document.getElementById(focusId)?.focus({ preventScroll: true });
   }
+
+  function hasUnfinishedEntry() {
+    return Array.from(formRef.current?.elements ?? []).some(
+      field => field instanceof HTMLInputElement && field.value !== "",
+    );
+  }
+
+  function returnToEntry() {
+    flushSync(() => setDialog(null));
+    const form = formRef.current;
+    const field = form?.querySelector<HTMLInputElement>('input[aria-invalid="true"], input:invalid')
+      ?? form?.querySelector<HTMLInputElement>("#name");
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  }
+
   async function draw() {
     if (game.phase !== "setup") return;
+    if (dialog?.kind !== "unfinished" && hasUnfinishedEntry()) {
+      setDialog({ kind: "unfinished" });
+      return;
+    }
     const generation = game.generation;
     setDialog(null);
     setNotice("");
@@ -194,6 +214,7 @@ export function HostGame() {
               error={error}
               clearError={() => setError(null)}
               notice={notice}
+              clearNotice={() => setNotice("")}
               formRef={formRef}
               onSubmit={join}
             />
@@ -201,7 +222,7 @@ export function HostGame() {
               people={roster}
               drawButton={drawButton}
               busy={phase === "joining"}
-              draw={() => setDialog({ kind: "draw" })}
+              draw={() => setDialog({ kind: hasUnfinishedEntry() ? "unfinished" : "draw" })}
               requestRemove={(person) => setDialog({ kind: "remove", person })}
             />
           </>
@@ -265,8 +286,12 @@ export function HostGame() {
             setError(null);
           }}
           draw={draw}
+          returnToEntry={returnToEntry}
           remove={removeParticipant}
-          end={() => reset("Session ended. You can start a fresh draw.")}
+          end={() => {
+            flushSync(() => reset("Session ended. You can start a fresh draw."));
+            document.getElementById("join-heading")?.focus();
+          }}
         />
       )}
     </>

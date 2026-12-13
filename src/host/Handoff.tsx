@@ -28,13 +28,20 @@ export function Handoff({ roster, collectedCount, selected, envelope, choose, ba
   const returnTo = useRef<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  const [celebrate, setCelebrate] = useState(false);
   const selectedId = selected?.id;
   useLayoutEffect(() => {
     const previous = returnTo.current && document.getElementById(returnTo.current);
+    // Only an explicit Back belongs to the same person. A handoff or privacy
+    // dismissal starts the next turn with the complete list.
+    if (!selectedId && !previous) setQuery("");
     // A header dialog can dismiss a QR card in the same render. Let the dialog own focus.
-    if (!document.querySelector("dialog")) (previous || heading.current)?.focus();
+    if (!document.querySelector("dialog")) {
+      (previous || heading.current)?.focus();
+      if (celebrate) heading.current?.scrollIntoView({ block: "nearest" });
+    }
     returnTo.current = null;
-  }, [selectedId]);
+  }, [selectedId, celebrate]);
   if (selected) {
     return (
       <section className="card center scan-card">
@@ -46,7 +53,10 @@ export function Handoff({ roster, collectedCount, selected, envelope, choose, ba
             returnTo.current = `choice-${selected.id}`;
             back();
           }}
-          done={() => collected(selected.id)}
+          done={() => {
+            setCelebrate(!selected.collected && collectedCount + 1 === roster.length);
+            collected(selected.id);
+          }}
         />
       </section>
     );
@@ -59,6 +69,11 @@ export function Handoff({ roster, collectedCount, selected, envelope, choose, ba
     <section className="card center handoff-card">
       <div className="courier-vignette" aria-hidden="true">
         <img src={robin} alt="" />
+        {celebrate && (
+          <span className="collection-stars">
+            <i /><i /><i /><i /><i /><i /><i /><i />
+          </span>
+        )}
       </div>
       <h1 ref={heading} tabIndex={-1}>
         {complete ? "All envelopes collected" : "Choose your name"}
@@ -95,7 +110,7 @@ export function Handoff({ roster, collectedCount, selected, envelope, choose, ba
       <div className="choices" id="envelope-choices">
         {choices.map(({ person: p, index }) => (
           <button key={p.id} id={`choice-${p.id}`} onClick={() => {
-            setQuery("");
+            setCelebrate(false);
             choose(p.id);
           }}>
             <i className={"badge b" + (index % 5)} aria-hidden="true">{initials(p.name)}</i>

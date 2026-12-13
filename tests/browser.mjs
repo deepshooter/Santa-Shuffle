@@ -55,6 +55,14 @@ async function checkRememberedTheme() {
     assert.equal(await usesNightTheme(first.locator(".register")), false);
     assert.equal(await first.evaluate(() => localStorage.length), 0);
     await select(first, "Night");
+    // Check the initial paint independently of the React bundle.
+    const startup = await context.newPage();
+    await startup.route("**/*.js", route => route.fulfill({ contentType: "text/javascript", body: "" }));
+    await startup.goto(url);
+    assert.equal(await startup.locator("#root").innerHTML(), "");
+    assert.ok(await usesNightTheme(startup.locator("html")));
+    assert.equal(await startup.locator('meta[name="theme-color"]').getAttribute("content"), "#18362c");
+    await startup.close();
     await first.reload();
     assert.ok(await usesNightTheme(first.locator(".register")));
     await context.close();
@@ -349,6 +357,12 @@ async function runFlow(requiresPasswords, night) {
     return before;
   }
   const ornament = page.locator(".ornament-slot").first();
+  const ornamentSizes = await page.locator(".bauble-face").evaluateAll(els =>
+    els.map(el => [el.offsetWidth, el.offsetHeight]));
+  assert.ok(ornamentSizes.every(([width, height]) => width === height && width === ornamentSizes[0][0]));
+  const longLabel = button("Swing ornament for " + names[2]);
+  await longLabel.focus();
+  assert.ok(await longLabel.evaluate(el => getComputedStyle(el, "::after").visibility === "visible"));
   assert.equal(
     await ornament.locator(".bauble-face").evaluate(el => getComputedStyle(el, "::after").animationName),
     fullMotion ? "bauble-glint" : "none",
@@ -375,6 +389,20 @@ async function runFlow(requiresPasswords, night) {
   assert.ok(await button("Draw names").isDisabled());
   await join(page, names[2], 2);
   if (!requiresPasswords) await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#name").fill("Unfinished guest");
+  await hint.fill("A private wish");
+  assert.equal(await page.locator(".notice").count(), 0);
+  await button("Draw names").click();
+  const unfinished = page.getByRole("dialog", { name: "One entry is unfinished" });
+  await unfinished.waitFor();
+  assert.ok(!(await unfinished.innerText()).includes("A private wish"));
+  assert.ok(await button("Back to form").evaluate(el => el === document.activeElement));
+  await button("Back to form").click();
+  assert.ok(await page.locator(requiresPasswords ? "#password" : "#name").evaluate(el => el === document.activeElement));
+  assert.equal(await hint.inputValue(), "A private wish");
+  assert.equal(await hint.getAttribute("type"), "password");
+  await page.locator("#name").clear();
+  await hint.clear();
   await button("Draw names").click();
   await page
     .getByRole("dialog")
@@ -544,14 +572,21 @@ async function runFlow(requiresPasswords, night) {
   await button("End session").click();
   await page.getByRole("dialog").getByText("2 envelopes are still marked uncollected.").waitFor();
   await button("Cancel").click();
+  await page.setViewportSize({ width: 390, height: 700 });
   for (const i of [0, 1]) {
     await choose(i);
+    await button("Done & pass the laptop").evaluate(el => el.scrollIntoView({ block: "end" }));
     await button("Done & pass the laptop").click();
   }
   await page.getByText("3 of 3 collected", { exact: true }).waitFor();
   await page.getByRole("heading", { name: "All envelopes collected" }).waitFor();
+  assert.equal(await page.locator(".collection-stars i").first().evaluate(el => getComputedStyle(el).animationName),
+    fullMotion ? "collection-sparkle" : "none");
+  assert.ok(await page.locator(".courier-vignette").evaluate(el => el.getBoundingClientRect().top >= 0));
+  await page.setViewportSize({ width: 1366, height: 768 });
   await choose(0);
   await button("Back to names").click();
+  assert.equal(await page.locator(".collection-stars").count(), 0);
   assert.equal(await page.locator(".choices small").count(), 3);
   await button("End session").click();
   await page.getByRole("dialog").getByText("Everyone has marked their envelope collected.").waitFor();
@@ -560,6 +595,7 @@ async function runFlow(requiresPasswords, night) {
     .getByRole("button", { name: "End session" })
     .click();
   await button("Join the draw").waitFor();
+  assert.ok(await page.locator("#join-heading").evaluate(el => el === document.activeElement));
   assert.equal(await homeSurface(), selectedSurface);
   await settings.click();
   assert.ok(await toggle.isEnabled());
@@ -651,6 +687,13 @@ async function runFlow(requiresPasswords, night) {
     assert.equal(await usesNightTheme(phone.locator(".phone-card")), night);
     const sealedLayout = await envelopeLayout();
     assert.equal(await phone.locator("#unlock").count(), requiresPasswords ? 1 : 0);
+    if (requiresPasswords) {
+      assert.ok(await phone.locator("#unlock").evaluate(el => {
+        const panel = el.closest(".envelope-panel").getBoundingClientRect();
+        const input = el.getBoundingClientRect();
+        return input.top >= panel.top && input.bottom <= panel.bottom;
+      }));
+    }
     assert.equal(await phone.locator(".recipient,.choices").count(), 0);
     if (i === 0 && requiresPasswords) {
       const unlock = phone.getByLabel("Envelope password", { exact: true });
@@ -682,6 +725,8 @@ async function runFlow(requiresPasswords, night) {
     }
     await openSavedLink(i);
     await phone.locator(".recipient").waitFor();
+    assert.equal(await phone.locator(".envelope-shimmer").evaluate(el => getComputedStyle(el).animationName),
+      fullMotion ? "letter-shimmer" : "none");
     assert.equal(await usesNightTheme(phone.locator(".recipient")), night);
     assert.deepEqual(await envelopeLayout(), sealedLayout);
     if (i === 0 && !requiresPasswords) {
@@ -838,6 +883,15 @@ async function checkNameSearch() {
   assert.deepEqual(await page.locator(".choice-label strong").allTextContents(), ["Straße"]);
   await search.fill("E\u0301VA   pat");
   await page.getByRole("button", {name: "Éva Patel", exact: true}).click();
+  await page.getByRole("button", {name: "Back to names"}).click();
+  assert.equal(await search.inputValue(), "E\u0301VA   pat");
+  assert.equal(await page.locator(".choices button:focus strong").textContent(), "Éva Patel");
+  await page.keyboard.press("Enter");
+  await page.locator(".match-qr").waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await search.inputValue(), "");
+  await search.fill("Éva");
+  await page.getByRole("button", {name: "Éva Patel", exact: true}).click();
   await page.getByRole("button", {name: "Done & pass the laptop"}).click();
   assert.equal(await search.inputValue(), "");
   assert.equal(await page.locator(".choices button").count(), 12);
@@ -929,6 +983,70 @@ async function checkQrRecovery() {
   console.log("Passed labelled QR exports with restricted canvas and collection by link beyond QR capacity.");
 }
 
+async function checkLongEnvelope() {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: "reduce",
+  });
+  const button = name => page.getByRole("button", { name, exact: true });
+  await page.goto(url);
+  await button("Settings").tap();
+  await page.getByRole("switch", { name: "Require envelope passwords" }).check();
+  await button("Done").tap();
+  const owner = "Christopher Alexander Michael Joseph Montgomery Singh";
+  const gift = "A hardcover edition of The Hobbit with illustrations, or a small magnetic chess set for travelling.";
+  for (const name of [owner, "W".repeat(60), "M".repeat(60)]) {
+    await page.locator("#name").fill(name);
+    await page.locator("#gift-hint").fill(gift);
+    await page.locator("#password").fill("frost");
+    await page.locator("#confirm").fill("frost");
+    await button("Join the draw").tap();
+    await button("Delete " + name).waitFor();
+  }
+  await page.locator("#password").fill("unused");
+  await button("Draw names").tap();
+  await button("Discard entry and draw names").tap();
+  await button(owner).tap();
+  const link = await decodeQrPng(page, await page.locator(".match-qr").getAttribute("src"));
+  assert.ok(link?.startsWith(url + "#envelope="));
+  await page.goto(link);
+  const unlock = page.locator("#unlock");
+  const position = await button("Reveal my match").boundingBox();
+  const field = await unlock.boundingBox();
+  assert.ok(field.y > 0 && field.y + field.height <= position.y && position.y + position.height <= 568);
+  await unlock.fill("frost");
+  await button("Reveal my match").tap();
+  await button("Scroll for more").waitFor();
+  assert.deepEqual(await button("Hide my match").boundingBox(), position);
+  await button("Scroll for more").tap();
+  await button("Back to top").waitFor();
+  assert.equal(await page.locator(".gift-note p").textContent(), gift);
+  assert.ok(await page.locator(".gift-note p").evaluate(el => {
+    const viewport = el.closest(".envelope-scroll").getBoundingClientRect();
+    const hint = el.getBoundingClientRect();
+    return hint.top >= viewport.top && hint.bottom <= viewport.bottom;
+  }));
+  await button("Back to top").tap();
+  await button("Scroll for more").waitFor();
+  await button("Hide my match").tap();
+  assert.equal(await page.locator(".recipient,.gift-note").count(), 0);
+  assert.equal(await unlock.inputValue(), "");
+  assert.deepEqual(await button("Reveal my match").boundingBox(), position);
+  // After scrolling to the controls on a short screen, the reveal must bring
+  // the match into view while keeping the privacy button within reach.
+  await page.emulateMedia({ reducedMotion });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await unlock.fill("frost");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await button("Reveal my match").tap();
+  await page.locator(".recipient").waitFor();
+  assert.ok(await page.locator(".recipient").evaluate(el => el.getBoundingClientRect().top >= 0));
+  assert.equal(await page.locator(".recipient").evaluate(el => getComputedStyle(el).animationName),
+    fullMotion ? "letter-shimmer" : "none");
+  assert.ok(await button("Hide my match").evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+  await page.close();
+  console.log("Passed small-screen password, long recipient and gift hint, scroll controls and stable card size.");
+}
+
 async function checkGiftHintPeek() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
@@ -976,6 +1094,7 @@ async function checkGiftHintPeek() {
 try {
   await checkRememberedTheme();
   await checkGiftHintPeek();
+  await checkLongEnvelope();
   for (const night of [false, true]) {
     await runFlow(false, night);
     await runFlow(true, night);

@@ -4,7 +4,7 @@ import { Modal } from "../shared/Modal";
 import { SettingsDialog, SettingSwitch } from "../shared/SettingsDialog";
 
 export type DialogState =
-  | { kind: "settings" | "guide" | "draw" | "end" }
+  | { kind: "settings" | "guide" | "draw" | "unfinished" | "end" }
   | { kind: "remove"; person: Participant };
 
 function Confirmation({ title, label, children, close, confirm }: {
@@ -34,12 +34,13 @@ type Props = {
   close: () => void;
   changePasswords: (enabled: boolean) => void;
   draw: () => void;
+  returnToEntry: () => void;
   end: () => void;
   remove: (id: string) => void;
 };
 
 export function HostDialog({
-  dialog, requiresPasswords, canChangePasswords, count, collectedCount, close, changePasswords, draw, end, remove,
+  dialog, requiresPasswords, canChangePasswords, count, collectedCount, close, changePasswords, draw, returnToEntry, end, remove,
 }: Props) {
   if (dialog.kind === "settings") {
     return (
@@ -108,6 +109,18 @@ export function HostDialog({
         Remove <bdi className="participant-name">{dialog.person.name}</bdi>{" "}
         from this draw? They can join again before names are drawn.
       </Confirmation>
+    );
+  }
+  if (dialog.kind === "unfinished") {
+    return (
+      <Modal title="One entry is unfinished" close={returnToEntry}>
+        <p>
+          Only the {count} people on the list will take part. Go back to finish joining,
+          or discard this entry and draw names. Drawing locks the list.
+        </p>
+        <button className="primary" autoFocus onClick={returnToEntry}>Back to form</button>
+        <button className="quiet skip-entry" onClick={draw}>Discard entry and draw names</button>
+      </Modal>
     );
   }
   const ending = dialog.kind === "end";

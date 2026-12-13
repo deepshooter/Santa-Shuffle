@@ -11,6 +11,12 @@ type Props = {
   requestRemove: (person: Participant) => void;
 };
 
+function checkLabel(button: HTMLButtonElement) {
+  const label = button.querySelector("bdi")!;
+  // Rounded font metrics can add a pixel even to an unclipped line.
+  button.toggleAttribute("data-clipped", label.scrollHeight > label.clientHeight + 1);
+}
+
 function nudge(target: HTMLElement, clientX?: number) {
   const hanger = target.closest<HTMLElement>(".bauble-hanger");
   if (!hanger || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -68,7 +74,11 @@ export function OrnamentRoster({ people, drawButton, busy, draw, requestRemove }
                     className="bauble-name"
                     id={`ornament-${p.id}`}
                     aria-label={"Swing ornament for " + p.name}
+                    data-name={p.name}
+                    onFocus={event => checkLabel(event.currentTarget)}
+                    onPointerEnter={event => checkLabel(event.currentTarget)}
                     onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
                       nudge(event.currentTarget, event.detail ? event.clientX : undefined);
                       soundEffects.play("ornament");
                     }}

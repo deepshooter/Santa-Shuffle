@@ -23,15 +23,23 @@ export class RegistrationError extends Error {
 }
 
 export function participantNameKey(raw: string) {
-  return raw.normalize("NFKC").trim().replace(/\s+/gu, " ")
+  // Joiners and variation selectors belong in the displayed name, but shouldn't
+  // allow a second entry that looks the same on the shared screen.
+  return raw.replace(/\s+/gu, " ")
+    .replace(/[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\u2800]/gu, "")
+    .normalize("NFKC").trim().replace(/\s+/gu, " ")
     .toUpperCase().toLowerCase().normalize("NFKC");
 }
 
 export function cleanName(raw: string) {
-  const name = raw.trim().replace(/\s+/gu, " ");
-  if (!name || [...name].length > 60)
+  const name = raw.replace(/[\p{Bidi_Control}\u00ad\u200b\u2060\ufeff]/gu, "")
+    .trim().replace(/\s+/gu, " ");
+  const nameKey = participantNameKey(name);
+  if (!/[^\p{M}\s]/u.test(nameKey))
+    throw new RegistrationError("Enter a name everyone can see on the list.", "participantName");
+  if ([...name].length > 60)
     throw new RegistrationError("Use a name between 1 and 60 characters.", "participantName");
-  return { name, nameKey: participantNameKey(name) };
+  return { name, nameKey };
 }
 export class Session {
   #phase: Phase = "setup";

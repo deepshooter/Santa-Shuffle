@@ -84,6 +84,22 @@ test("randomBelow rejects incomplete high-end bucket", (t) => {
   assert.equal(randomBelow(3), 1);
   assert.equal(values.length, 0);
 });
+test("pasted invisible characters cannot create blank or duplicate roster entries", async () => {
+  const game = new Session(fake);
+  for (const value of ["\u200b", " \u2060\u200f ", "\u2800", "\u0301\ufe0f", "\u200d\u200c"]) {
+    await assert.rejects(game.join(value), { field: "participantName" });
+  }
+  assert.equal(game.canChangePasswords, true);
+  assert.equal(await game.join("\u200bRiya\u2060"), "Riya");
+  for (const value of ["Riya\u200b", "R\u200diya", "\u202aRIYA\u202c", "Ri\ufe0fya"]) {
+    await assert.rejects(game.join(value), /on the list/);
+  }
+  for (const name of ["अविनाश", "علی\u200cرضا", "👩‍🎨"]) {
+    assert.equal(await game.join(name), name);
+  }
+  assert.equal(game.roster().length, 4);
+});
+
 test("normalization, password bounds, roster cap, public editing and lock", async () => {
   assert.deepEqual(cleanName("  Éva   May "), cleanName("Éva May"));
   assert.equal(cleanName("E\u0301va").nameKey, cleanName("ÉVA").nameKey);

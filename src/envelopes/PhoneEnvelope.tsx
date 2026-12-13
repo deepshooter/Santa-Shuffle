@@ -9,6 +9,7 @@ import { flushSync } from "react-dom";
 import { AppHeader } from "../shared/AppHeader";
 import { usePagePrivacy } from "../shared/usePagePrivacy";
 import { envelopeUrl } from "./links";
+import { EnvelopeDetails } from "./EnvelopeDetails";
 import { describeEnvelope, openEnvelope, type Match } from "./crypto";
 import { Icon } from "../shared/Icon";
 import { MaskedInput } from "../shared/MaskedInput";
@@ -19,6 +20,7 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
   const envelope = useMemo(() => describeEnvelope(fragment), [fragment]);
   const owner = envelope?.owner;
   const requiresPassword = envelope?.requiresPassword;
+  const longOwner = owner && Array.from(owner).length > 18;
   const [recipient, setRecipient] = useState<Match | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -52,7 +54,10 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
     },
   });
   useLayoutEffect(() => {
-    if (recipient) action.current?.focus({ preventScroll: true });
+    if (!recipient) return;
+    // A phone can still be scrolled down to the controls after typing a password.
+    action.current?.form?.scrollIntoView({ block: "nearest" });
+    action.current?.focus({ preventScroll: true });
   }, [recipient]);
   useLayoutEffect(() => {
     if (error && document.hasFocus()) input.current?.focus();
@@ -152,12 +157,12 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
               <span className="seal">
                 <Icon name="tree" size={16} />
               </span>
+              {recipient && <span className="envelope-shimmer" />}
             </div>
           </div>
           <form onSubmit={toggleMatch} autoComplete="off">
-            <div className="envelope-panel" key={recipient ? "open" : "sealed"}
-              tabIndex={0} role="region" aria-label="Envelope details">
-              <div className="envelope-face">
+            <div className="envelope-panel" key={recipient ? "open" : "sealed"}>
+              <EnvelopeDetails>
                 {recipient ? (
                   <>
                     <p>
@@ -165,7 +170,8 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
                         <><bdi className="participant-name">{owner}</bdi>, you’re</>
                       ) : "You’re"}{" "}buying a gift for…
                     </p>
-                    <h1 className="recipient participant-name" dir="auto">{recipient.name}</h1>
+                    <h1 className="recipient participant-name" dir="auto"
+                      data-long={Array.from(recipient.name).length > 18 || undefined}>{recipient.name}</h1>
                     {recipient.hint && (
                       <div className="gift-note">
                         <h2><Icon name="gift" size={16} /> Gift hint</h2>
@@ -175,39 +181,37 @@ export function PhoneEnvelope({ fragment }: { fragment: string }) {
                     <p>Keep it a surprise!</p>
                   </>
                 ) : (
-                  <>
-                    <h1>
-                      {owner ? (
-                        <>An envelope for <bdi className="participant-name">{owner}</bdi></>
-                      ) : "Your Christmas envelope"}
-                    </h1>
-                    {error ? (
-                      <p role="alert" className="error" id="unlock-error">{error}</p>
-                    ) : (
-                      <p>{requiresPassword
-                        ? "Enter your envelope password to see who you’re buying for."
-                        : "Ready for a peek? Open your envelope to see who you’re buying for."}</p>
-                    )}
-                    {requiresPassword && (
-                      <div className="field">
-                        <label htmlFor="unlock">Envelope password</label>
-                        <MaskedInput
-                          id="unlock"
-                          subject="password"
-                          visible={passwordVisible}
-                          onVisibilityChange={setPasswordVisible}
-                          onChange={() => { if (error) setError(""); }}
-                          required
-                          aria-invalid={error ? true : undefined}
-                          aria-describedby={error ? "unlock-error" : undefined}
-                          ref={input}
-                          disabled={busy}
-                        />
-                      </div>
-                    )}
-                  </>
+                  <h1 data-long={longOwner || undefined}>
+                    {owner ? (
+                      <>An envelope for <bdi className="participant-name">{owner}</bdi></>
+                    ) : "Your Christmas envelope"}
+                  </h1>
                 )}
-              </div>
+              </EnvelopeDetails>
+              {!recipient && (error ? (
+                <p role="alert" className="error" id="unlock-error">{error}</p>
+              ) : (
+                <p>{requiresPassword
+                  ? "Enter your password to reveal your match."
+                  : "Ready for a peek? Open your envelope to see who you’re buying for."}</p>
+              ))}
+              {!recipient && requiresPassword && (
+                <div className="field">
+                  <label htmlFor="unlock">Envelope password</label>
+                  <MaskedInput
+                    id="unlock"
+                    subject="password"
+                    visible={passwordVisible}
+                    onVisibilityChange={setPasswordVisible}
+                    onChange={() => { if (error) setError(""); }}
+                    required
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? "unlock-error" : undefined}
+                    ref={input}
+                    disabled={busy}
+                  />
+                </div>
+              )}
             </div>
             <button type="submit" className="primary" disabled={busy} ref={action}>
               {recipient ? "Hide my match" : busy ? "Opening your envelope…" : "Reveal my match"}
