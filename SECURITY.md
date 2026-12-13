@@ -43,7 +43,8 @@ flowchart LR
 | Public names, IDs, collection flags, access rule | Host tab memory | Reset, page exit or reload |
 | Gift hints and prepared key material | Private host session records while joining | Removed on deletion or reset. On successful draw, records release these values after sealing. |
 | Envelope strings | Host memory and any copies collected | Reset clears the host's list. Owners control saved copies. |
-| Input passwords | Form fields and temporary local processing | Cleared during submission and privacy handling. The session never stores a password for recovery. |
+| Registration password and confirmation | Shared laptop form | If validation fails, both fields keep their values masked for correction. They clear when a valid entry starts processing, the window loses focus or the session resets. |
+| Envelope password | Personal device | The field clears as soon as you try to reveal the match, even if unlocking fails. Hiding the envelope or leaving the window also clears it. |
 | Open match and hint | Phone's current view | Hide, Escape, losing focus, leaving, opening settings or sharing |
 | Appearance | `localStorage` key `santa-shuffle.theme` with `day` or `night` | Changed by the user or cleared with browser data |
 | Sound setting | Current page memory | Reload restores sound on |
@@ -73,7 +74,7 @@ The reader bounds the fragment at 1,800 characters and checks prefix, encoding, 
 
 ## Limits and safeguards
 
-- Host blur hides an active QR code and clears registration passwords. A pending name and masked hint can remain in the form. Finish or clear the entry before passing the laptop.
+- If a join fails, finish the entry or clear all fields before passing the laptop. Anyone at the keyboard can use the eye button to show a masked value. Switching windows hides an active QR code and clears registration passwords, but a pending name and masked hint can remain.
 - Leaving or refreshing the host page discards the session. The app also resets when the browser restores a cached host page. Backgrounding a phone hides its result and invalidates an unfinished reveal.
 - Removing references and clearing byte buffers where practical is best-effort cleanup. JavaScript cannot guarantee erasure of every copy in memory.
 - With three people, knowing a single assignment determines the other two. The [draw rules](docs/DRAW_LOGIC.md) allow reciprocal pairs in larger groups.

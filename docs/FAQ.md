@@ -71,8 +71,8 @@ No. This is a privacy feature. Return to your saved envelope, enter the password
 
 Only the Day or Night choice is written to browser storage. The roster lasts for the host page's lifetime. If storage is blocked or cleared, a future visit starts in Day. Sound starts on at page load.
 
-### Why do I see a different interface on the public site?
+### Why does the app say “This browser can’t lock your envelopes”?
 
-The [publication record](../CHANGELOG.md#publication-status) distinguishes repository changes from the public build. For **This browser can’t lock your envelopes**, open the page in a modern browser with Web Crypto on HTTPS or localhost.
+Open [Santa Shuffle](https://deepshooter.github.io/Santa-Shuffle/) in an up-to-date browser that supports Web Crypto. The app needs a secure connection even for link-only envelopes. For local testing, use the [localhost preview](TESTING.md#browser-tests).
 
 For a reproducible problem, see [how to report a bug](../CONTRIBUTING.md#report-a-bug). Leave real names, codes, URLs, hints and passwords out of reports.

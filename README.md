@@ -3,13 +3,19 @@
 [![Santa Shuffle — A little mystery. A lot of joy.](docs/assets/santa-shuffle.png)](https://deepshooter.github.io/Santa-Shuffle/)
 
 [![React 19, TypeScript and Vite 7](docs/assets/stack.svg)](package.json)
-[![Local build for commit 5784874 passed](docs/assets/checks.svg)](docs/TESTING.md#verification-record)
+[![GitHub Pages deployment status](https://github.com/deepshooter/Santa-Shuffle/actions/workflows/pages/pages-build-deployment/badge.svg?branch=gh-pages)](https://github.com/deepshooter/Santa-Shuffle/actions/workflows/pages/pages-build-deployment)
 
 **[Play now](https://deepshooter.github.io/Santa-Shuffle/)** · [How to play](docs/USER_GUIDE.md) · [FAQ](docs/FAQ.md) · [Run locally](#run-locally)
 
-A Secret Santa draw for **3–50 people** around one trusted laptop. Take turns joining, draw once, then scan your own QR code and open your match privately on your phone. Everyone gives one gift and receives one. Nobody draws themselves.
+A Secret Santa draw for **3–50 people** sharing one trusted laptop. Everyone gives one gift and receives one. Nobody draws themselves.
 
-No accounts, database or messaging service are required. The laptop holds the draw in memory. Each phone can reopen its own saved link after the gathering.
+## Highlights
+
+- **Personal QR envelopes.** Scan your code and bookmark the link on your phone. You can reopen it after the gathering.
+- **Gift hints.** Leave a suggestion for the person buying your gift. It appears when they reveal your name.
+- **Privacy for your group.** Choose link-only access or individual passwords for everyone. The draw stays in the laptop's memory until the session ends. No accounts or database are required.
+- **Day and Night themes.** Each browser remembers its own choice. The animations follow your device's reduced-motion setting.
+- **Optional sound.** Enjoy the paper shuffle and chimes, or mute them in **Settings**.
 
 ## Pass the laptop
 

@@ -2,7 +2,7 @@
 
 [Open Santa Shuffle](https://deepshooter.github.io/Santa-Shuffle/) · [Troubleshooting](FAQ.md) · [README](../README.md)
 
-One person opens the game on a trusted laptop. Everyone joins on that **same tab**. Phones come out after the draw, when each player collects their own envelope. This guide follows the repository version. Check the [publication status](../CHANGELOG.md#publication-status) if your screen looks different.
+Open the game on one trusted laptop. Everyone joins in the **same tab**. Keep it open until everyone has saved their envelope. You'll use your phone after the draw to scan your own code and see who you're buying for.
 
 ## Before anyone joins
 
@@ -25,6 +25,8 @@ The first successful join locks the choice, even if you later remove everyone. T
 2. Optionally enter a **Gift hint** of up to 100 characters. Write something you would enjoy receiving, such as “A pocket sketchbook”. The person buying for you will see it. The field hides what you type. The eye shows it for half a second.
 3. If prompted, choose and confirm your own **Envelope password** of 5–128 characters. Use a memorable, unique phrase. Keep it somewhere separate from your QR code. The eye lets you check the password. Leaving the field or pressing Escape hides it again.
 4. Select **Join the draw**. Check your name on the participant list and pass the laptop to the next person. Let each person finish their own entry before taking a turn.
+
+If the form asks you to correct an entry, your password can still be in the field behind the dots. Finish joining or clear the form before handing over the laptop.
 
 ![Mira, Leo, Noor and Theo on four colored ornaments, each with a delete button](assets/screenshots/roster.png)
 

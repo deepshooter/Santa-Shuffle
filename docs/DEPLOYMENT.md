@@ -47,28 +47,32 @@ The source tree contains no publishing workflow. If the repository has since swi
 
 ## Stage a release in a separate checkout
 
-These optional shell commands assume the existing `gh-pages` branch, a verified build, access to the repository and a POSIX shell with `rsync`. Run from the root of the source checkout. Keep the same shell for the next step. The new temporary checkout keeps generated files separate from your source work.
+These commands assume a verified build, write access to the existing `gh-pages` branch and a POSIX shell with `rsync`. Run them from the root of the source checkout in the same shell. First check that `git remote get-url origin` points to `deepshooter/Santa-Shuffle`. The temporary clone uses that address so it works with either SSH or HTTPS.
 
 ```sh
-source_revision=$(git rev-parse --short HEAD)
-release_dir=$(mktemp -d)
-site="$release_dir/site"
-git clone --single-branch --branch gh-pages https://github.com/deepshooter/Santa-Shuffle.git "$site"
-git -C "$site" log -1 --oneline
+source_revision=$(git rev-parse --short HEAD) &&
+  release_dir=$(mktemp -d) &&
+  site="$release_dir/site" &&
+  git clone --single-branch --branch gh-pages "$(git remote get-url origin)" "$site" &&
+  git -C "$site" log -1 --oneline
 ```
 
-Record the previous publishing commit for rollback. Check that the destination is the new checkout and that the branch still contains the expected static files. Synchronize only the generated assets directory. The delete flag removes obsolete hashed files inside that temporary assets directory.
+Record the previous publishing commit for rollback. Stop if the clone failed or the destination is unexpected. Copy the new assets alongside older versions. Browsers with a cached `index.html` may still request the previous JavaScript and CSS filenames.
 
 ```sh
-test -d "$site/.git" && test -f dist/index.html && test -d dist/assets &&
-  rsync -a --delete dist/assets/ "$site/assets/" &&
+test -n "$site" && test -d "$site/.git" &&
+  test "$(git -C "$site" branch --show-current)" = gh-pages &&
+  test -f dist/index.html && test -d dist/assets &&
+  rsync -a dist/assets/ "$site/assets/" &&
   cp dist/index.html "$site/index.html" &&
   touch "$site/.nojekyll" &&
   git -C "$site" add --all -- .nojekyll index.html assets &&
-  git -C "$site" diff --cached --stat
+  git -C "$site" diff --cached --name-status
 ```
 
-Compare `dist/` with the staged filenames. If future builds generate additional root files, review and copy those deliberately. Inspect `git -C "$site" diff --cached -- index.html` and the asset names. Exclude source code, documentation, temporary profiles, screenshots and personal test data.
+Check that the staged filenames match the new build and that no files are marked `D` for deletion. Inspect `git -C "$site" diff --cached -- index.html` and verify that every referenced asset exists in the checkout. If the staged list is empty, the same build is already published on the branch. Skip the commit and push.
+
+Handle any cleanup of older assets separately after checking cached-page and rollback needs. If a future build generates additional root files, review and copy those deliberately. Exclude source code, documentation, temporary profiles, screenshots and personal test data.
 
 ## Publish only when ready
 
@@ -79,7 +83,7 @@ git -C "$site" commit -m "Publish Santa Shuffle from source $source_revision" &&
   git -C "$site" push origin HEAD:gh-pages
 ```
 
-Check the Pages deployment result in the repository. A successful Git push alone does not verify what visitors receive.
+Check the [Pages deployment history](https://github.com/deepshooter/Santa-Shuffle/actions/workflows/pages/pages-build-deployment) for the new publishing commit. The README badge follows that workflow on `gh-pages`. Verify the public files and app behavior separately.
 
 ## Verify a release
 
@@ -87,7 +91,7 @@ Check the Pages deployment result in the repository. A successful Git push alone
 - [ ] Use a three-person fictional group and a real phone. Check both access rules in separate sessions, QR scanning, image export, bookmarking and reopening after ending the host session.
 - [ ] Open disposable links from the preceding build. Confirm the owner, access rule, recipient and optional hint still match.
 - [ ] Try both themes, muted audio, reduced motion and a small screen. Follow the [manual test checklist](TESTING.md#manual-checks-before-publishing).
-- [ ] Record the date, source commit, publishing commit and device checks in the [changelog](../CHANGELOG.md). Update or remove the README's older-build notice after verifying the release.
+- [ ] Record the date, source commit, publishing commit and device checks in the [changelog](../CHANGELOG.md#publication-status). Add the deployment run and live test results to the [verification record](TESTING.md#verification-record).
 
 ## Roll back
 

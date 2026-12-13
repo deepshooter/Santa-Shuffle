@@ -6,7 +6,15 @@ Use fictional names, hints and passwords throughout. Do not attach a real QR ima
 
 ## Verification record
 
-Local checks on **13 December 2026** against application source [`5784874`](https://github.com/deepshooter/Santa-Shuffle/commit/578487459d119a1419ab465478458a3ff6f8e92e) passed. The README badge records this specific build. It does not track a CI workflow.
+### Production
+
+On **13 December 2026**, the [GitHub Pages deployment](https://github.com/deepshooter/Santa-Shuffle/actions/runs/49051018747) succeeded. The live HTML, JavaScript and CSS matched the local build byte for byte. Two three-person draws covered Day with link-only access and Night with individual passwords. All six QR codes and their exported images decoded correctly. After each host session ended, the saved links reopened in Chrome with phone emulation and showed the expected recipients and gift hints.
+
+The [release record](../CHANGELOG.md#publication-status) identifies the source and publishing commits. The [README badge](../README.md) tracks the latest Pages deployment.
+
+### Local checks
+
+Local checks on **13 December 2026** against application source [`5784874`](https://github.com/deepshooter/Santa-Shuffle/commit/578487459d119a1419ab465478458a3ff6f8e92e) passed. The source revision used for deployment, [`8d77d83`](https://github.com/deepshooter/Santa-Shuffle/commit/8d77d83cb28d3c6cae769b8fa4ec030f19f22ae1), added documentation only.
 
 | Check | Observed result |
 | --- | --- |
